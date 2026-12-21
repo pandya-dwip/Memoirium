@@ -11,17 +11,25 @@ You write one page per day for your thoughts, feelings and memories, and mark sp
 > Every entry and setting is stored in your browser's IndexedDB on your own device, and nothing
 > is sent over the network. Your data leaves the device only when you export a backup yourself (M5).
 
-**Current status:** M2 — The Physical Diary (complete). The diary sits on its desk, unlocks, opens
-and turns its pages. The pages hold sample content until writing arrives in M3.
+**Current status:** M3 — Writing & Diary Management (complete). The diary opens where the ribbon
+was left. You write directly on its pages, one page per day, with a mood and an ink for each
+day. Everything saves as you write.
 
 ## Using the diary
 
 | Do this | What happens |
 | --- | --- |
 | Click the brass clasp (or focus it and press Enter) | The boss turns, the strap swings off over the fore-edge, and the cover opens around the spine. |
-| Click a page's dog-eared bottom corner, or press **→** / **←** | A leaf turns to the next or previous spread. |
-| Click the ribbon | The ribbon marks the open spread. It tucks between the leaves when you turn away. |
-| Click the strap lying on the desk, or press **Esc** | The diary closes and the clasp fastens. |
+| Click anywhere on the ruled lines of a page | Write. The text is set in handwriting on the rules and saved a moment after you pause. |
+| Click the ink bottle in a page's corner | Choose the ink for that day: Classic Black, Royal Blue, Dark Brown or Vintage Red. New pages start with the last ink you chose. |
+| Click the wax-seal outline | Press a seal for the day's mood (12 moods), change it, or lift it. |
+| Click a page's date | The almanac opens. Choose any day up to today. Days with writing have a red dot; **Today** returns to today. |
+| Click a page's dog-eared bottom corner, or press **→** / **←** (when not writing) | A leaf turns two days forward or back. |
+| Press **Esc** while writing | Puts the pen down (leaves the page). Pressing **Esc** again closes the diary. |
+| Click the strap lying on the desk | The diary closes and the clasp fastens. |
+
+The footer shows the day of the year and a quiet *saving… / saved* note. If a save fails, the
+words stay on the page and the note becomes *not saved — try again*.
 
 Clicks and keys pressed while something is moving are ignored. With the system's "reduce
 motion" setting on, every movement completes instantly.
@@ -66,7 +74,7 @@ Open the URL Vite prints (default `http://localhost:5173`).
 | `npm run preview` | Serve the built `dist/` locally to check the production build. |
 | `npm run lint` | Run ESLint over the project. |
 | `npm run typecheck` | Run the TypeScript compiler without emitting files. |
-| `npm test` | Run the Vitest suite (database, book state machine, page turning, utilities). |
+| `npm test` | Run the Vitest suite (database, autosave, book state machine, page turning, utilities). |
 | `npm run textures` | Re-render the WebP textures from their SVG sources (needs a local Chrome/Edge). |
 
 The production build is static files. It can be served from any static host or opened offline;
@@ -89,20 +97,21 @@ memoirium/
 │   ├── app/                 App shell: App.tsx, AppProviders.tsx, app.config.ts (static config + default settings)
 │   ├── components/
 │   │   ├── diary/           The book: cover, clasp, pages, ribbon, page flip, ornaments
-│   │   ├── editor/          Writing surface, mood and ink selectors                 (M3)
-│   │   ├── navigation/      Date picker, previous/next day                          (M3)
+│   │   ├── editor/          Writing surface, mood seal, ink bottles, save note
+│   │   ├── navigation/      The almanac (date picker)
 │   │   ├── atmosphere/      Desk and lighting; audio controls arrive in M4
-│   │   └── common/          Shared pieces (ErrorBoundary, …)
+│   │   └── common/          Shared pieces (ErrorBoundary, PageSlip)
 │   ├── hooks/               Bridges between UI and services (see hooks/README.md)
 │   ├── services/
 │   │   ├── database/        Dexie database, repositories, errors, startup
+│   │   ├── diary/           Autosave scheduler (EntryAutosaver)
 │   │   ├── assets/          Asset manifest and URL helper
 │   │   ├── backup/          Export / import                                         (M5)
 │   │   └── audio/           Sound playback                                          (M4)
-│   ├── store/               React-context providers for app state                   (M3)
+│   ├── store/               Reserved for app-wide React context (not needed yet; see store/README.md)
 │   ├── types/               Domain types: diary, mood, settings
 │   ├── utils/               Pure helpers: dates, validation, formatting
-│   ├── styles/              globals.css (tokens) · typography.css · atmosphere.css · diary.css · animations.css
+│   ├── styles/              globals.css (tokens) · typography.css · atmosphere.css · diary.css · editor.css · animations.css
 │   └── main.tsx
 ├── tests/                   Vitest suites (run against a spec-compliant in-memory IndexedDB)
 ├── index.html · vite.config.ts · tsconfig.json · eslint.config.js
@@ -127,7 +136,7 @@ Defined in `src/styles/` with Tailwind 4 `@theme` tokens. Each token is both a C
 
 - **Palette** (Tailwind's default colours are disabled so only these exist):
   `umber` (deep antique brown), `leather`, `parchment`, `ivory`, `gold` (antique gold),
-  `bronze` (muted bronze), `ink-*` (iron-gall, sepia, midnight-blue, oxblood, forest),
+  `bronze` (muted bronze), `ink-*` (writing inks: classic-black, royal-blue, dark-brown, vintage-red; plus `ink-sepia` for printed dates),
   `ribbon`, `candle` (candlelight). For example: `bg-parchment-100 text-ink-sepia`.
 - **Typography:** three roles, `font-display` (decorative serif: headings and dates),
   `font-hand` (handwriting: diary text) and `font-body` (readable serif: secondary text).
@@ -211,6 +220,59 @@ an identical flat page takes its place, so the open spread renders crisply witho
 All artwork is original to the project and generated or drawn in code. See
 [public/assets/CREDITS.md](public/assets/CREDITS.md).
 
+## Writing and diary management (M3)
+
+### Pages and dates
+
+Each page is one calendar day (local `YYYY-MM-DD`). A spread shows two consecutive days, with the
+earlier day on the left, and a turn moves two days. Spreads start on even day numbers since
+1970-01-01 (`spreadStartFor`), so a date is always on the same side of the book however you reach
+it. Day numbers are computed in UTC from the date's Y/M/D, so daylight-saving changes cannot shift
+the pairing.
+
+- **The future:** the book goes no further than the spread holding today. If today is a left page,
+  tomorrow shows on the right as *"This day is still to come"* and cannot be written on or chosen
+  in the almanac.
+- **Empty days:** an empty day is clean parchment. Opening a page, or choosing a day in the almanac,
+  never creates an entry. An entry exists only once there are words or a mood. Erasing a page back
+  to nothing (no words, no mood) removes its entry.
+
+### Writing and autosave
+
+The page itself is the editor: a `<textarea>` with no chrome, in the handwriting font, with the
+ruled lines in its own background (`background-attachment: local`, so the rules scroll with the
+text). Native editing, selection, clipboard and undo all work. Pasted text arrives as plain text.
+The turning leaf and the inside of the cover show the same text through `PageLines`, with the
+same metrics.
+
+Autosave (`services/diary/autosave.service.ts`, used through `useAutosave` and `useDiary`):
+
+- Each date has its own debounce (`APP_CONFIG.autosaveDelayMs`, 800 ms), so a write happens when
+  you pause, not on every keystroke.
+- Writes for a date run one at a time and always send the **latest** draft, so an older save can
+  never land after a newer one. Content, mood and ink are saved together in one transaction
+  (`syncEntry`).
+- Pending writes are flushed before a page turn, a jump, closing the diary, and when the tab is
+  hidden or closed (`visibilitychange` / `pagehide`). If unsaved words remain, `beforeunload`
+  asks for confirmation.
+- Drafts stay in memory per date, so turning away before a save finishes loses nothing.
+- A page is read-only until its stored entry has loaded, so typing can never race the load.
+- If a save fails, the draft is kept, the footer offers *try again*, and the next keystroke
+  retries as well.
+
+### A full page
+
+A page has about 14 visible ruled lines. Longer entries are kept in full: the page scrolls inside
+its writing area, the last visible line fades into the paper, and a pencilled *continues ↓*
+appears. Text never overlaps the header, the mood seal, the footer or the corners, and long
+words wrap.
+
+### Bookmark
+
+The ribbon is the reader's place, stored as the `lastVisitedDate` setting. It moves when you turn,
+jump, or start writing on a page. When the diary opens, even after a browser restart, it opens at
+that spread, and the clasp only responds once the bookmark has been read.
+
 ## Database architecture
 
 One IndexedDB database, **`memoirium`**, managed by Dexie (`src/services/database/db.ts`).
@@ -227,8 +289,9 @@ interface DiaryEntry {
   id: string;              // UUID
   date: string;            // 'YYYY-MM-DD' (local calendar day), UNIQUE
   content: string;
-  mood: Mood | null;       // 'joyful' | 'calm' | 'reflective' | …
-  inkColor: InkColor;      // 'iron-gall' | 'sepia' | 'midnight-blue' | 'oxblood' | 'forest'
+  mood: Mood | null;       // 'happy' | 'excited' | 'grateful' | 'peaceful' | 'sad' | 'angry' | 'confused'
+                           // | 'nostalgic' | 'anxious' | 'hopeful' | 'loved' | 'tired'
+  inkColor: InkColor;      // 'classic-black' | 'royal-blue' | 'dark-brown' | 'vintage-red'
   photos: string[];
   isSpecialMemory: boolean;
   createdAt: string;       // ISO-8601
@@ -238,15 +301,17 @@ interface DiaryEntry {
 
 **One entry per date** is enforced twice. The unique `&date` index makes IndexedDB itself reject
 a second row for the same day, and the repository converts that into a `DuplicateEntryError`.
-`saveEntry()` performs get-or-create inside a single transaction. Autosave uses it, so it can never
-create a duplicate.
+`saveEntry()` and `syncEntry()` read and write inside a single transaction. Autosave uses
+`syncEntry()`, so it can never create a duplicate. An update keeps the entry's `id` and `createdAt`
+and refreshes `updatedAt`.
 
 `isSpecialMemory` is not indexed because IndexedDB cannot index boolean values. Filtering
 special memories is done in memory, which is fast at diary scale.
 
-Repository API (`diary.repository.ts`): `getEntryByDate`, `createEntry`, `updateEntry`,
-`saveEntry` (upsert), `deleteEntry`, `listEntriesInRange`, `listEntryDates`, `listAllEntries`,
-`countEntries`. All inputs are validated (`utils/validation.utils.ts`). Invalid dates such as
+Repository API (`diary.repository.ts`): `getEntryByDate`, `getEntriesByDates` (a spread at once),
+`createEntry`, `updateEntry`, `saveEntry` (upsert), `syncEntry` (autosave: upsert, no-op if unchanged,
+delete if blank), `deleteEntry`, `listEntriesInRange`, `listEntryDates`, `listEntryDatesInRange`
+(index-only, for the almanac), `listAllEntries`, `countEntries`. All inputs are validated (`utils/validation.utils.ts`). Invalid dates such as
 `2025-02-30` and unknown moods or inks raise a `ValidationError`.
 
 ### Settings
@@ -272,6 +337,12 @@ Settings are stored one row per key, and missing keys fall back to `DEFAULT_SETT
 Add a new `this.version(n).stores({...})` block (with an `.upgrade()` if data must move). Never
 edit an existing version.
 
+- **v1 (M1):** the initial schema.
+- **v2 (M3):** same tables and indexes. The upgrade maps the M1 moods and inks to the M3
+  vocabulary (e.g. `reflective` → `nostalgic`, `iron-gall` → `classic-black`; see `LEGACY_MOOD_MAP`
+  and `LEGACY_INK_MAP`), including the saved `selectedInkColor`. Unknown values become no mood and
+  Classic Black, so no entry is lost.
+
 ## Local storage: what this means for you
 
 - Data is stored **per browser and per site origin**. Opening the app in another browser, another
@@ -287,14 +358,18 @@ edit an existing version.
 | --- | --- |
 | **M1 — Foundation** ✅ | Tooling, folder structure, design tokens, typography architecture, Dexie database and repositories, tests, docs. |
 | **M2 — The Diary Object** ✅ | Wooden desk scene, closed leather diary, clasp, cover-opening animation, parchment page spread, bookmark ribbon. |
-| **M3 — Writing & Navigation** | Handwritten editor with autosave, mood and ink selectors, page-flip between days, date picker, special memories. |
+| **M3 — Writing & Diary Management** ✅ | Writing on the page with autosave, a mood and an ink per day, date-based page turning, the almanac date picker, a persisted bookmark. |
 | **M4 — Atmosphere & Sound** | Candlelight and magical effects, book/clasp/page/pen sound effects, ambient audio and controls. |
-| **M5 — Memories, Backup & Polish** | Photos, export/import backups, optional app lock, persistent storage, accessibility and performance polish. |
+| **M5 — Memories, Backup & Polish** | Photos, special memories, search, export/import backups, optional app lock, persistent storage, accessibility and performance polish. |
 
 ## Testing
 
-`npm test` runs the book state machine, page-turn and formatting tests, and the database suite
-against `fake-indexeddb`, a spec-compliant IndexedDB for Node. It covers create, read by date, the duplicate-date rejection (in both the repository and
+`npm test` runs the book state machine, date-based page turning, calendar and formatting tests,
+the autosave scheduler (debounce, ordering, failure and retry), and the database suites against
+`fake-indexeddb`, a spec-compliant IndexedDB for Node. M3 added `syncEntry`, spread loading, the
+almanac query, the v1 → v2 migration, bookmark persistence, and autosave wired to the real
+repository: rapid typing, switching dates with a save pending, editing existing entries, failure
+and retry, and restoring after reopening. It covers create, read by date, the duplicate-date rejection (in both the repository and
 the raw IndexedDB constraint), update, upsert, delete, range queries, validation, settings
 persistence, and reopening the database. Persistence across a real browser restart was also
 checked manually in headless Chrome during M1.

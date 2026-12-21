@@ -3,13 +3,15 @@ import { motion, useTransform, type MotionValue } from 'framer-motion';
 import { DiaryPage } from './DiaryPage';
 import { ClaspKeeper } from './BookClasp';
 import { Flourish, GiltCorner, Medallion, MetalCorner } from './Ornaments';
-import type { DiaryPageContent } from './sample-pages';
+import type { PageState } from '@/hooks/useDiary';
+import type { DiaryDate } from '@/types/diary.types';
 
 interface DiaryCoverProps {
   coverAngle: MotionValue<number>;
   openProgress: MotionValue<number>;
-  /** The page lying on the inside of the cover once it is open. */
-  insidePage: DiaryPageContent;
+  /** The left-hand page lying on the inside of the cover as it opens: its date and entry. */
+  insideDate: DiaryDate;
+  insidePage: PageState | undefined;
 }
 
 const CORNERS = [
@@ -24,7 +26,7 @@ const CORNERS = [
  * Front face: tooled leather with the title. Back face: the inside of the board carrying the
  * left-hand page, so the page arrives with the cover as in a real book.
  */
-export const DiaryCover = memo(function DiaryCover({ coverAngle, openProgress, insidePage }: DiaryCoverProps) {
+export const DiaryCover = memo(function DiaryCover({ coverAngle, openProgress, insideDate, insidePage }: DiaryCoverProps) {
   // The outside darkens as it turns away from the candle; the inside brightens as it lands.
   const frontShade = useTransform(openProgress, [0, 0.5], [0, 0.55]);
   const backShade = useTransform(openProgress, [0.5, 1], [0.55, 0]);
@@ -69,7 +71,7 @@ export const DiaryCover = memo(function DiaryCover({ coverAngle, openProgress, i
       <div className="cover-face cover-face--back leather">
         <div className="cover-inside" />
         <div className="page-block--on-cover">
-          <DiaryPage page={insidePage} side="left" />
+          <DiaryPage date={insideDate} page={insidePage} side="left" />
         </div>
         <motion.div className="cover-shade" style={{ opacity: backShade }} />
       </div>

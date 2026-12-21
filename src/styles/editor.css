@@ -1,0 +1,630 @@
+/*
+ * MEMOIRIUM — writing on the page (M3).
+ *
+ * Everything here lives inside a page, so 1em = one book unit (--u), like diary.css.
+ *   - the writing itself: ink on the ruled lines, editable or as a picture
+ *   - the page's marks: the ink bottle and the mood seal
+ *   - slips: small notes tucked onto the page for choosing a mood, an ink or a day
+ *   - the save note in the footer
+ */
+
+/* ───────────────────────── Writing ───────────────────────── */
+
+.writing-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/*
+ * The editor (<textarea>) and its picture (<div>) share every metric, so text wraps identically
+ * whether the page is being written on or is turning. The rules belong to the text's own
+ * background with `local` attachment: when a long entry scrolls, lines and rules move together.
+ * The rules sit 0.3em above the foot of each line box, where the handwriting's baseline falls.
+ */
+.writing {
+  --line: 1.6em;
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.25em;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  font-family: var(--font-hand);
+  font-size: 0.98em;
+  line-height: var(--line);
+  color: color-mix(in srgb, var(--ink, var(--color-ink-classic-black)) 92%, transparent);
+  caret-color: var(--ink, var(--color-ink-classic-black));
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(107 74 47 / 0.3) transparent;
+  scrollbar-gutter: stable;
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--line) - 0.06em),
+    rgb(91 58 30 / 0.2) calc(var(--line) - 0.06em),
+    rgb(91 58 30 / 0.2) var(--line)
+  );
+  background-attachment: local;
+  background-position: 0 -0.3em;
+  /* A hair of bleed, as ink sinks into paper. */
+  text-shadow: 0 0 0.03em color-mix(in srgb, var(--ink, var(--color-ink-classic-black)) 35%, transparent);
+  transition: color 0.4s ease;
+}
+
+div.writing {
+  overflow-y: hidden;
+}
+
+.writing::selection {
+  background: rgb(212 176 106 / 0.38);
+}
+
+.writing::placeholder {
+  color: var(--ink, var(--color-ink-classic-black));
+  opacity: 0.3;
+}
+
+.writing--editable {
+  cursor: text;
+}
+
+.writing--editable[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* More writing than the page shows: the last line fades into the paper… */
+.writing[data-overflow='more'] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent 100%);
+}
+
+/* …and a pencilled note says it carries on (scroll, or keep writing). */
+.writing-area:has(> .writing[data-overflow='more'])::after {
+  content: 'continues ↓';
+  position: absolute;
+  right: 0.6em;
+  bottom: -0.3em;
+  padding: 0.1em 0.7em;
+  background: radial-gradient(closest-side, rgb(243 230 200 / 0.95) 55%, rgb(243 230 200 / 0));
+  font-family: var(--font-body);
+  font-size: 0.62em;
+  font-style: italic;
+  color: var(--color-bronze-500);
+  pointer-events: none;
+}
+
+.writing-area__note {
+  position: absolute;
+  inset-inline: 0;
+  top: 40%;
+  font-family: var(--font-body);
+  font-size: 0.78em;
+  font-style: italic;
+  text-align: center;
+  color: rgb(107 74 47 / 0.75);
+}
+
+/* ───────────────────────── Header: the day, its ink and its mood ───────────────────────── */
+
+.diary-page__heading {
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+.diary-page__date-button {
+  display: block;
+  margin: -0.2em -0.35em;
+  padding: 0.2em 0.35em;
+  border: 0;
+  border-radius: 0.25em;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  transition: background-color 0.25s ease;
+}
+
+.diary-page__date-button:hover,
+.diary-page__date-button[aria-expanded='true'] {
+  background-color: rgb(140 98 64 / 0.08);
+}
+
+.diary-page__date-button:focus-visible {
+  outline: 0.08em dashed var(--color-bronze-500);
+  outline-offset: 0.05em;
+}
+
+.diary-page__marks {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 0.45em;
+}
+
+/* On the left page the seal sits at the outer edge too. */
+.diary-page--left .diary-page__marks {
+  flex-direction: row-reverse;
+}
+
+/* Shared reset for the small controls drawn on the page. */
+.mood__trigger,
+.ink__trigger,
+.mood-choice,
+.ink-choice,
+.almanac__nav,
+.almanac__day,
+.slip__quiet-action,
+.save-status__retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mood__trigger:focus-visible,
+.ink__trigger:focus-visible,
+.mood-choice:focus-visible,
+.ink-choice:focus-visible,
+.almanac__nav:focus-visible,
+.slip__quiet-action:focus-visible,
+.save-status__retry:focus-visible {
+  outline: 0.08em dashed var(--color-bronze-500);
+  outline-offset: 0.12em;
+  border-radius: 0.2em;
+}
+
+/* The ink bottle. */
+.ink {
+  display: block;
+}
+
+.ink__trigger {
+  display: block;
+  border-radius: 0.3em;
+}
+
+.ink__bottle {
+  display: block;
+  width: 1.3em;
+  height: 1.62em;
+  margin-top: 0.45em;
+  filter: drop-shadow(0.06em 0.1em 0.06em rgb(40 20 6 / 0.35));
+  transition: transform 0.25s var(--ease-page, ease);
+}
+
+.ink__trigger:hover .ink__bottle,
+.ink__trigger[aria-expanded='true'] .ink__bottle {
+  transform: translateY(-0.12em) rotate(-4deg);
+}
+
+/* The mood seal: an empty outline waiting for wax, or a pressed seal. */
+.mood {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+}
+
+.mood__trigger {
+  display: block;
+  border-radius: 50%;
+}
+
+.mood-seal {
+  display: grid;
+  place-items: center;
+  width: 2.7em;
+  height: 2.7em;
+  margin-top: 0.1em;
+  border-radius: 50%;
+  border: 0.07em dashed rgb(107 74 47 / 0.4);
+  box-shadow: inset 0 0 0 0.32em rgb(107 74 47 / 0.05);
+  transition:
+    border-color 0.25s ease,
+    transform 0.25s var(--ease-page, ease);
+}
+
+.mood__trigger:hover .mood-seal:not(.mood-seal--pressed) {
+  border-color: rgb(107 74 47 / 0.7);
+}
+
+.mood-seal--pressed {
+  border: 0;
+  /* Irregular rim of poured wax, lit from the candle (upper left). */
+  border-radius: 48% 52% 50% 46% / 50% 46% 54% 50%;
+  background:
+    radial-gradient(circle at 34% 30%, rgb(255 190 170 / 0.35), transparent 38%),
+    radial-gradient(circle at 50% 50%, #8e2a26 0 52%, #74201d 60%, #5c1716 72%, #7a231f 78%, #4f1312 100%);
+  box-shadow:
+    0 0.1em 0.14em rgb(40 10 6 / 0.45),
+    inset 0 -0.12em 0.18em rgb(30 5 3 / 0.45),
+    inset 0 0.08em 0.1em rgb(255 200 180 / 0.25);
+}
+
+.mood__trigger:hover .mood-seal--pressed {
+  transform: rotate(-6deg) scale(1.04);
+}
+
+.mood-seal__icon {
+  width: 1.3em;
+  height: 1.3em;
+  color: rgb(255 214 190 / 0.62);
+  filter: drop-shadow(0 -0.03em 0 rgb(40 8 6 / 0.6));
+}
+
+.mood__label {
+  max-width: 5em;
+  font-family: var(--font-body);
+  font-size: 0.62em;
+  font-style: italic;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--color-bronze-600);
+}
+
+/* ───────────────────────── Slips ───────────────────────── */
+
+.page-slip {
+  position: absolute;
+  z-index: 6;
+  top: 5.4em;
+  padding: 0.85em 0.95em 0.9em;
+  border: 0.05em solid rgb(107 74 47 / 0.28);
+  border-radius: 0.2em 0.35em 0.25em 0.3em;
+  background-color: #f6ebcf;
+  background-image:
+    linear-gradient(170deg, rgb(255 251 238 / 0.55), transparent 45%, rgb(150 105 55 / 0.1)),
+    var(--tex-parchment, none);
+  background-size: 100% 100%, calc(22 * var(--u)) auto;
+  box-shadow:
+    0 0.6em 1.3em -0.35em rgb(40 20 6 / 0.5),
+    0 0.1em 0.25em rgb(40 20 6 / 0.22);
+  font-family: var(--font-body);
+  color: var(--color-ink-sepia);
+  transform-origin: 50% 0;
+  will-change: transform, opacity;
+}
+
+/* Mood and ink slips hang under the page's marks, at the outer edge. */
+.slip--mood.slip--right,
+.slip--ink.slip--right {
+  right: 1.6em;
+}
+
+.slip--mood.slip--left,
+.slip--ink.slip--left {
+  left: 1.6em;
+}
+
+/* The almanac hangs under the date heading, on the gutter side. */
+.slip--almanac.slip--right {
+  left: 2.2em;
+}
+
+.slip--almanac.slip--left {
+  right: 2.2em;
+}
+
+.slip__title {
+  margin: 0 0 0.75em;
+  font-family: var(--font-display);
+  font-size: 0.66em;
+  letter-spacing: 0.24em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--color-bronze-600);
+}
+
+.slip__quiet-action {
+  display: block;
+  margin: 0.7em auto 0;
+  font-size: 0.72em;
+  font-style: italic;
+  color: var(--color-bronze-600);
+  text-decoration: underline dotted rgb(107 74 47 / 0.5);
+  text-underline-offset: 0.2em;
+}
+
+.slip__quiet-action:hover {
+  color: var(--color-ink-sepia);
+}
+
+/* Moods: twelve small seals. */
+.mood-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 4.3em);
+  gap: 0.45em 0.2em;
+}
+
+.mood-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25em;
+  padding-block: 0.15em;
+  border-radius: 0.3em;
+}
+
+.mood-choice__seal {
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  border: 0.06em solid rgb(107 74 47 / 0.35);
+  color: var(--color-bronze-600);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.mood-choice__seal svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.mood-choice:hover .mood-choice__seal {
+  background-color: rgb(140 98 64 / 0.1);
+  transform: scale(1.06);
+}
+
+.mood-choice[aria-checked='true'] .mood-choice__seal {
+  border-color: transparent;
+  background: radial-gradient(circle at 34% 30%, #a3352f, #74201d 60%, #561514);
+  color: rgb(255 214 190 / 0.75);
+  box-shadow: 0 0.06em 0.1em rgb(40 10 6 / 0.4);
+}
+
+.mood-choice__label {
+  font-size: 0.6em;
+  font-style: italic;
+  line-height: 1.1;
+}
+
+/* Inks: four bottles on the slip. */
+.ink-row {
+  display: grid;
+  grid-template-columns: repeat(4, 4.4em);
+  gap: 0.2em;
+}
+
+.ink-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.25em 0 0.3em;
+  border-radius: 0.3em;
+}
+
+.ink-choice__bottle {
+  width: 1.9em;
+  height: 2.4em;
+  filter: drop-shadow(0.06em 0.12em 0.08em rgb(40 20 6 / 0.35));
+  transition: transform 0.2s ease;
+}
+
+.ink-choice:hover .ink-choice__bottle {
+  transform: translateY(-0.15em);
+}
+
+.ink-choice[aria-checked='true'] {
+  background-color: rgb(140 98 64 / 0.12);
+  box-shadow: inset 0 0 0 0.05em rgb(107 74 47 / 0.3);
+}
+
+.ink-choice__label {
+  font-family: var(--font-hand);
+  font-size: 0.62em;
+  line-height: 1.15;
+  text-align: center;
+}
+
+/* The almanac. */
+.almanac__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.45em;
+}
+
+.almanac__title {
+  font-family: var(--font-display);
+  font-size: 0.86em;
+  letter-spacing: 0.06em;
+  color: var(--color-ink-sepia);
+}
+
+.almanac__nav {
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  color: var(--color-bronze-600);
+}
+
+.almanac__nav svg {
+  width: 1em;
+  height: 1em;
+}
+
+.almanac__nav:hover:not(:disabled) {
+  background-color: rgb(140 98 64 / 0.12);
+}
+
+.almanac__nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.almanac__weekdays,
+.almanac__week {
+  display: grid;
+  grid-template-columns: repeat(7, 2.15em);
+  justify-items: center;
+}
+
+.almanac__weekdays {
+  margin-bottom: 0.2em;
+  font-family: var(--font-display);
+  font-size: 0.56em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-bronze-500);
+  /* Each label is centred over a 2.15em column measured in the parent's em. */
+  grid-template-columns: repeat(7, calc(2.15em / 0.56));
+}
+
+.almanac__day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 50%;
+  font-size: 0.8em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--color-ink-sepia);
+  transition: background-color 0.15s ease;
+}
+
+.almanac__week > span {
+  display: grid;
+  place-items: center;
+  width: 2.15em;
+  height: 2.05em;
+}
+
+.almanac__day:hover:not(:disabled) {
+  background-color: rgb(140 98 64 / 0.14);
+}
+
+.almanac__day:focus-visible {
+  outline: 0.1em solid var(--color-gold-600);
+  outline-offset: 0.02em;
+}
+
+.almanac__day[data-today] {
+  box-shadow: inset 0 0 0 0.08em var(--color-bronze-500);
+}
+
+.almanac__day[data-selected] {
+  background-color: var(--color-ink-sepia);
+  color: var(--color-parchment-50);
+}
+
+/* A dot of ink under days that hold writing. */
+.almanac__day[data-written]::after,
+.almanac__dot {
+  content: '';
+  display: block;
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background-color: var(--color-ribbon-600);
+}
+
+.almanac__day[data-written]::after {
+  position: absolute;
+  bottom: 0.18em;
+  left: 50%;
+  translate: -50% 0;
+  width: 0.26em;
+  height: 0.26em;
+}
+
+.almanac__day[data-selected][data-written]::after {
+  background-color: var(--color-gold-300);
+}
+
+.almanac__day:disabled {
+  color: rgb(107 74 47 / 0.35);
+  cursor: default;
+}
+
+.almanac__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.35em;
+}
+
+.almanac__foot .slip__quiet-action {
+  margin: 0;
+}
+
+.almanac__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.64em;
+  font-style: italic;
+  color: var(--color-bronze-600);
+}
+
+.almanac__dot {
+  width: 0.45em;
+  height: 0.45em;
+}
+
+/* ───────────────────────── Save note ───────────────────────── */
+
+.save-status {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  font-family: var(--font-body);
+  font-size: 0.82em;
+  font-style: italic;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--color-bronze-500);
+}
+
+/* On the gutter side, away from the turn corner. */
+.diary-page--right .save-status {
+  left: 0;
+}
+
+.diary-page--left .save-status {
+  right: 0;
+}
+
+/* "saved" settles into the paper, but stays faintly legible (and does so without motion). */
+.save-status__text--saved {
+  animation: save-settle 2.4s ease forwards;
+}
+
+@keyframes save-settle {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.45;
+  }
+}
+
+.save-status__retry {
+  font-style: italic;
+  color: var(--color-ink-vintage-red);
+  text-decoration: underline dotted rgb(125 38 34 / 0.6);
+  text-underline-offset: 0.2em;
+}

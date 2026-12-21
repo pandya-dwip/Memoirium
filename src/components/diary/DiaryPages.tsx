@@ -1,12 +1,17 @@
 import { memo } from 'react';
 import { motion, useTransform, type MotionValue } from 'framer-motion';
 import type { TurnDirection } from '@/hooks/usePageTurn';
-import { DiaryPage } from './DiaryPage';
-import type { DiaryPageContent } from './sample-pages';
+import type { PageState } from '@/hooks/useDiary';
+import type { DiaryDate } from '@/types/diary.types';
+import { DiaryPage, type PageActions } from './DiaryPage';
 
 interface DiaryPagesProps {
-  leftPage: DiaryPageContent;
-  rightPage: DiaryPageContent;
+  leftDate: DiaryDate;
+  rightDate: DiaryDate;
+  leftPage: PageState | undefined;
+  rightPage: PageState | undefined;
+  /** Present while the spread lies open and still: the pages can be written on. */
+  actions?: PageActions;
   /** The flat left page is shown once the cover has landed (it carries its own copy until then). */
   showLeftPage: boolean;
   openProgress: MotionValue<number>;
@@ -20,8 +25,11 @@ interface DiaryPagesProps {
  * the spine with its headbands, the page edges, and the two pages of the open spread.
  */
 export const DiaryPages = memo(function DiaryPages({
+  leftDate,
+  rightDate,
   leftPage,
   rightPage,
+  actions,
   showLeftPage,
   openProgress,
   canTurnNext,
@@ -44,7 +52,7 @@ export const DiaryPages = memo(function DiaryPages({
       <motion.div className="book-block-edge" style={{ opacity: closedEdgeOpacity }} aria-hidden />
 
       <div className="page-block page-block--right">
-        <DiaryPage page={rightPage} side="right">
+        <DiaryPage date={rightDate} page={rightPage} actions={actions} side="right">
           {canTurnNext && (
             <button
               type="button"
@@ -59,7 +67,7 @@ export const DiaryPages = memo(function DiaryPages({
       <motion.div className="cover-cast-shadow" style={{ opacity: castShadowOpacity }} aria-hidden />
 
       <div className={`page-block page-block--left${showLeftPage ? '' : ' page-block--hidden'}`} aria-hidden={!showLeftPage}>
-        <DiaryPage page={leftPage} side="left">
+        <DiaryPage date={leftDate} page={leftPage} actions={showLeftPage ? actions : undefined} side="left">
           {canTurnPrev && (
             <button
               type="button"

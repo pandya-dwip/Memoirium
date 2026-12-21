@@ -9,6 +9,7 @@
 @import './typography.css';
 @import './atmosphere.css';
 @import './diary.css';
+@import './editor.css';
 @import './animations.css';
 
 @theme static {
@@ -51,13 +52,14 @@
   --color-bronze-500: #8a6240;
   --color-bronze-600: #6b4a2f;
 
-  /* Ink — writing colours (names match InkColor in diary.types.ts). */
+  /* Ink — writing colours (names match InkColor in diary.types.ts). Muted, as aged on paper. */
   --color-ink-900: #1c1712;
-  --color-ink-iron-gall: #2a2320;
+  --color-ink-classic-black: #211d1a;
+  --color-ink-royal-blue: #243a78;
+  --color-ink-dark-brown: #4e3019;
+  --color-ink-vintage-red: #7d2622;
+  /* Typographic sepia for printed page furniture (dates, headings), not a writing ink. */
   --color-ink-sepia: #5b3a1e;
-  --color-ink-midnight-blue: #1f2a44;
-  --color-ink-oxblood: #5c1a1b;
-  --color-ink-forest: #24382a;
 
   /* Bookmark ribbon. */
   --color-ribbon-600: #7a1f24;

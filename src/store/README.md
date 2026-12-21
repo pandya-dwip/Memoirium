@@ -1,9 +1,8 @@
-# store — M3
+# store
 
-App-wide state uses **React context + hooks only** — no Redux/Zustand.
+Reserved for app-wide state, using **React context + hooks only** (no Redux/Zustand).
 
-- `settings.store.ts` — `SettingsProvider` / `useSettings()`; loads via `settings.repository`, writes through on change.
-- `diary.store.ts` — `DiaryProvider` / `useDiaryState()`; the currently open date and its entry.
-
-Providers are registered in `src/app/AppProviders.tsx`. IndexedDB remains the source of truth;
-these hold only what the current screen needs.
+M3 did not need it. All diary state belongs to the book, so it lives in hooks owned by
+`components/diary/Diary.tsx`: `useDiary`, `useBookmark` and `usePageTurn`. IndexedDB remains the
+source of truth. Add a provider here (registered in `src/app/AppProviders.tsx`) only when a second,
+separate part of the UI needs the same state, for example the settings controls in M4.

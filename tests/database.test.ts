@@ -34,7 +34,7 @@ describe('database initialization', () => {
   it('opens the IndexedDB database with the expected schema', async () => {
     const report = await initializeDatabase();
     expect(report.databaseName).toBe('memoirium');
-    expect(report.schemaVersion).toBe(1);
+    expect(report.schemaVersion).toBe(2);
     expect(report.entryCount).toBe(0);
     expect(report.settings).toEqual(DEFAULT_SETTINGS);
 
@@ -47,13 +47,13 @@ describe('database initialization', () => {
 
 describe('diary repository', () => {
   it('creates an entry with defaults and retrieves it by date', async () => {
-    const created = await createEntry('2026-12-21', { content: 'The first page.', mood: 'reflective' });
+    const created = await createEntry('2026-12-21', { content: 'The first page.', mood: 'nostalgic' });
     expect(created.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(created).toMatchObject({
       date: '2026-12-21',
       content: 'The first page.',
-      mood: 'reflective',
-      inkColor: 'iron-gall',
+      mood: 'nostalgic',
+      inkColor: 'classic-black',
       photos: [],
       isSpecialMemory: false,
     });
@@ -96,10 +96,10 @@ describe('diary repository', () => {
   it('updates an existing entry and bumps updatedAt', async () => {
     const created = await createEntry('2026-12-21', { content: 'Before' });
     await new Promise((r) => setTimeout(r, 5));
-    const updated = await updateEntry('2026-12-21', { content: 'After', inkColor: 'oxblood', mood: null });
+    const updated = await updateEntry('2026-12-21', { content: 'After', inkColor: 'vintage-red', mood: null });
     expect(updated.id).toBe(created.id);
     expect(updated.content).toBe('After');
-    expect(updated.inkColor).toBe('oxblood');
+    expect(updated.inkColor).toBe('vintage-red');
     expect(updated.createdAt).toBe(created.createdAt);
     expect(updated.updatedAt > created.updatedAt).toBe(true);
     expect(await getEntryByDate('2026-12-21')).toEqual(updated);
@@ -153,16 +153,16 @@ describe('settings repository', () => {
 
   it('updates several settings at once, including nested lock config', async () => {
     const lock = { enabled: true, passphraseHash: 'abc123', salt: 'f00d', hint: 'the old oak' };
-    const all = await updateSettings({ ambientAudioEnabled: true, selectedInkColor: 'sepia', lock });
-    expect(all).toEqual({ ...DEFAULT_SETTINGS, ambientAudioEnabled: true, selectedInkColor: 'sepia', lock });
+    const all = await updateSettings({ ambientAudioEnabled: true, selectedInkColor: 'dark-brown', lock });
+    expect(all).toEqual({ ...DEFAULT_SETTINGS, ambientAudioEnabled: true, selectedInkColor: 'dark-brown', lock });
   });
 
   it('survives closing and reopening the database', async () => {
-    await setSetting('selectedInkColor', 'midnight-blue');
+    await setSetting('selectedInkColor', 'royal-blue');
     await createEntry('2026-12-21', { content: 'Still here?' });
     db.close();
     await db.open();
-    expect(await getSetting('selectedInkColor')).toBe('midnight-blue');
+    expect(await getSetting('selectedInkColor')).toBe('royal-blue');
     expect((await getEntryByDate('2026-12-21'))?.content).toBe('Still here?');
   });
 

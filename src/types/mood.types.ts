@@ -1,25 +1,37 @@
 /**
- * Moods a writer can attach to a day's entry.
- * The UI (MoodSelector, M3) will render these; the identifiers are what is persisted.
+ * Moods a writer can attach to a day's entry. The identifiers are what is persisted;
+ * labels and symbols live with the UI (src/components/editor/moods.ts).
  */
 export const MOODS = [
-  'joyful',
-  'content',
-  'calm',
-  'reflective',
+  'happy',
+  'excited',
+  'grateful',
+  'peaceful',
+  'sad',
+  'angry',
+  'confused',
   'nostalgic',
-  'weary',
-  'melancholy',
   'anxious',
-  'frustrated',
-  'inspired',
+  'hopeful',
+  'loved',
+  'tired',
 ] as const;
 
 export type Mood = (typeof MOODS)[number];
 
-export interface MoodDefinition {
-  id: Mood;
-  label: string;
-  /** Short flavour text shown as a tooltip/caption. */
-  description: string;
-}
+/**
+ * Mood ids used before schema v2 (M1/M2), mapped to their closest M3 mood.
+ * Used only by the database migration.
+ */
+export const LEGACY_MOOD_MAP: Readonly<Record<string, Mood>> = {
+  joyful: 'happy',
+  content: 'peaceful',
+  calm: 'peaceful',
+  reflective: 'nostalgic',
+  nostalgic: 'nostalgic',
+  weary: 'tired',
+  melancholy: 'sad',
+  anxious: 'anxious',
+  frustrated: 'angry',
+  inspired: 'hopeful',
+};

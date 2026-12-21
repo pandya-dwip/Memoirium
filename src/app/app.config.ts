@@ -4,11 +4,11 @@ import type { AppSettings } from '@/types/settings.types';
 export const APP_CONFIG = {
   name: 'Memoirium',
   version: '0.1.0',
-  milestone: 'M1 — Project Foundation',
+  milestone: 'M3 — Writing & Diary Management',
   database: {
     name: 'memoirium',
   },
-  /** Debounce for the autosave hook (M3). */
+  /** Quiet time after the last change before an entry is written to IndexedDB. */
   autosaveDelayMs: 800,
 } as const;
 
@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundEffectsEnabled: true,
   ambientAudioEnabled: false,
   volume: 0.6,
-  selectedInkColor: 'iron-gall',
+  selectedInkColor: 'classic-black',
   lock: {
     enabled: false,
     passphraseHash: null,

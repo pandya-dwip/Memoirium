@@ -3,14 +3,15 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import type { TurnDirection } from '@/hooks/usePageTurn';
 import { DiaryPage } from './DiaryPage';
 import { EASE, TIMING } from './diary.motion';
-import type { DiaryPageContent } from './sample-pages';
+import type { PageState } from '@/hooks/useDiary';
+import type { DiaryDate } from '@/types/diary.types';
 
 interface PageFlipProps {
   direction: TurnDirection;
-  /** The right-hand page on the leaf's front. */
-  front: DiaryPageContent;
+  /** The right-hand page on the leaf's front (its date and entry). */
+  front: { date: DiaryDate; page: PageState | undefined };
   /** The left-hand page on the leaf's back. */
-  back: DiaryPageContent;
+  back: { date: DiaryDate; page: PageState | undefined };
   onFinished: () => void;
 }
 
@@ -58,11 +59,11 @@ export function PageFlip({ direction, front, back, onFinished }: PageFlipProps) 
       <motion.div className="flip-cast flip-cast--left" style={{ opacity: leftCast }} aria-hidden />
       <motion.div className="flip-leaf" style={{ rotateY: angle, z: lift }} aria-hidden data-testid="page-flip">
         <div className="flip-face flip-face--front">
-          <DiaryPage page={front} side="right" />
+          <DiaryPage date={front.date} page={front.page} side="right" />
           <motion.div className="flip-shade" style={{ opacity: frontShade }} />
         </div>
         <div className="flip-face flip-face--back">
-          <DiaryPage page={back} side="left" />
+          <DiaryPage date={back.date} page={back.page} side="left" />
           <motion.div className="flip-shade" style={{ opacity: backShade }} />
         </div>
       </motion.div>

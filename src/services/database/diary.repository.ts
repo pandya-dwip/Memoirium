@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '@/app/app.config';
-import type { DiaryDate, DiaryEntry, DiaryEntryInput } from '@/types/diary.types';
+import { isBlankDraft, type DiaryDate, type DiaryEntry, type DiaryEntryInput, type EntryDraft } from '@/types/diary.types';
 import { nowIso } from '@/utils/date.utils';
 import { assertDiaryDate, assertDiaryEntryInput } from '@/utils/validation.utils';
 import { db } from './db';
@@ -78,6 +78,57 @@ export async function saveEntry(date: DiaryDate, input: DiaryEntryInput): Promis
     await db.entries.put(next);
     return next;
   });
+}
+
+/**
+ * Writes the writer's whole draft for `date` in one transaction: the call the autosaver makes.
+ *
+ * - Non-blank draft: creates the entry, or updates it in place (same id, same `createdAt`,
+ *   fresh `updatedAt`). Never a second entry for the date.
+ * - Blank draft (no words, no mood): removes any stored entry and stores nothing, so merely
+ *   opening a page or erasing it back to empty does not leave an entry behind.
+ * - If nothing changed, nothing is written and `updatedAt` is left alone.
+ *
+ * Returns the stored entry, or null if the date now has none.
+ */
+export async function syncEntry(date: DiaryDate, draft: EntryDraft): Promise<DiaryEntry | null> {
+  assertDiaryDate(date);
+  assertDiaryEntryInput(draft);
+  return db.transaction('rw', db.entries, async () => {
+    const existing = await db.entries.where('date').equals(date).first();
+    if (isBlankDraft(draft)) {
+      if (existing) await db.entries.delete(existing.id);
+      return null;
+    }
+    if (
+      existing &&
+      existing.content === draft.content &&
+      existing.mood === draft.mood &&
+      existing.inkColor === draft.inkColor
+    ) {
+      return existing;
+    }
+    const next: DiaryEntry = existing
+      ? { ...existing, content: draft.content, mood: draft.mood, inkColor: draft.inkColor, updatedAt: nowIso() }
+      : buildEntry(date, draft);
+    await db.entries.put(next);
+    return next;
+  });
+}
+
+/** Entries for several dates at once (e.g. both pages of a spread), keyed by date. Missing dates are absent. */
+export async function getEntriesByDates(dates: readonly DiaryDate[]): Promise<Map<DiaryDate, DiaryEntry>> {
+  dates.forEach(assertDiaryDate);
+  const entries = await db.entries.where('date').anyOf([...dates]).toArray();
+  return new Map(entries.map((entry) => [entry.date, entry]));
+}
+
+/** Dates in [from, to] that have an entry, ascending. Reads only the index (for the calendar). */
+export async function listEntryDatesInRange(from: DiaryDate, to: DiaryDate): Promise<DiaryDate[]> {
+  assertDiaryDate(from);
+  assertDiaryDate(to);
+  const keys = await db.entries.where('date').between(from, to, true, true).keys();
+  return keys.map(String);
 }
 
 /** Deletes the entry for `date`. Returns true if an entry was removed. */

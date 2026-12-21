@@ -61,7 +61,7 @@
   background-color: var(--color-parchment-100);
   background-image: var(--tex-parchment, none);
   background-size: calc(22 * var(--u)) auto;
-  color: var(--color-ink-iron-gall);
+  color: var(--color-ink-classic-black);
 }
 
 /* ───────────────────────── The case: shadows, board, spine ───────────────────────── */
@@ -715,7 +715,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1em;
+  gap: 0.6em;
 }
 
 .diary-page--left .diary-page__header {
@@ -724,6 +724,7 @@
 }
 
 .diary-page__weekday {
+  display: block;
   font-family: var(--font-display);
   font-size: 0.72em;
   letter-spacing: 0.26em;
@@ -732,30 +733,22 @@
 }
 
 .diary-page__date {
+  display: block;
   margin-top: 0.12em;
   font-family: var(--font-display);
-  font-size: 1.5em;
+  /* Sized so the longest date ("the 23rd of September") fits on one line beside the marks. */
+  font-size: 1.34em;
   font-weight: 400;
   line-height: 1.15;
   color: var(--color-ink-sepia);
 }
 
 .diary-page__year {
+  display: block;
   font-family: var(--font-body);
   font-style: italic;
   font-size: 0.82em;
   color: var(--color-bronze-500);
-}
-
-/* Reserved for the mood indicator (M3): an empty wax-seal outline. */
-.diary-page__mood-seal {
-  flex-shrink: 0;
-  width: 2.7em;
-  height: 2.7em;
-  margin-top: 0.1em;
-  border-radius: 50%;
-  border: 0.07em dashed rgb(107 74 47 / 0.4);
-  box-shadow: inset 0 0 0 0.32em rgb(107 74 47 / 0.05);
 }
 
 .diary-page__rule {
@@ -766,34 +759,8 @@
   color: rgb(107 74 47 / 0.55);
 }
 
-.page-lines {
-  --line: 1.6em;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  font-family: var(--font-hand);
-  font-size: 0.98em;
-  line-height: var(--line);
-  color: var(--color-ink-iron-gall);
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent calc(var(--line) - 0.06em),
-    rgb(91 58 30 / 0.2) calc(var(--line) - 0.06em),
-    rgb(91 58 30 / 0.2) var(--line)
-  );
-}
-
-.page-lines__text {
-  position: relative;
-  top: 0.3em;
-  margin: 0;
-  padding-inline: 0.25em;
-  overflow-wrap: break-word;
-  opacity: 0.88;
-}
-
 .diary-page__footer {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;

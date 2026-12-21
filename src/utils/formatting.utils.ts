@@ -56,3 +56,8 @@ export function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed === '' ? 0 : trimmed.split(/\s+/u).length;
 }
+
+/** "December 2026" — the heading of a calendar month. */
+export function formatMonthTitle(year: number, month: number, locale = 'en-GB'): string {
+  return new Date(year, month - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+}

@@ -1,109 +1,208 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { motion, useTransform } from 'framer-motion';
 import { useBookChoreography } from '@/hooks/useBookChoreography';
+import { useBookmark } from '@/hooks/useBookmark';
 import { useBookState } from '@/hooks/useBookState';
+import { useDiary } from '@/hooks/useDiary';
 import { resolveTurnLayout, usePageTurn, type TurnDirection } from '@/hooks/usePageTurn';
 import { ASSETS } from '@/services/assets/asset.manifest';
+import { isBlankDraft, type DiaryDate } from '@/types/diary.types';
+import { addDays, spreadDates, spreadStartFor, todayDiaryDate } from '@/utils/date.utils';
 import { BookClasp } from './BookClasp';
 import { BookmarkRibbon, type RibbonPlacement } from './BookmarkRibbon';
 import { DiaryCover } from './DiaryCover';
+import type { PageActions } from './DiaryPage';
 import { DiaryPages } from './DiaryPages';
 import { PageFlip } from './PageFlip';
-import { buildSampleSpreads, SAMPLE_INITIAL_SPREAD } from './sample-pages';
 
 const sceneStyle = {
   '--tex-leather': `url("${ASSETS.textures.coverLeather}")`,
   '--tex-parchment': `url("${ASSETS.textures.pageParchment}")`,
 } as CSSProperties;
 
+/** Days in one spread: a leaf turns two days at a time. */
+const SPREAD_DAYS = 2;
+
+/** True when a key press belongs to something else: writing, or a slip such as the almanac. */
+function isOwnedElsewhere(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return true;
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.matches('textarea, input, select') || Boolean(target.closest('[data-diary-control]'));
+}
+
 /**
- * The diary as a physical object. Owns its physical state (closed → unlocking → opening → open
- * → closing → locking) and which spread lies open; delegates every moving part to a component.
+ * The diary as a physical object holding the writer's real entries. Owns its physical state
+ * (closed → unlocking → opening → open → closing → locking) and which spread lies open; every
+ * moving part is its own component, and the entries come from `useDiary`.
+ *
+ * Each spread shows two consecutive days (left = the earlier). The book opens where the ribbon
+ * was left (or at today), and never turns to days that have not happened yet.
  *
  * Interaction:
  *   clasp                        unlock (closed) / close and fasten (open)
- *   page corners, ← →            turn back / forward a page
- *   ribbon                       mark the open spread
- *   Esc                          close the diary
+ *   page corners, ← →            turn back / forward a leaf (two days)
+ *   a page's date                the almanac: choose any day up to today
+ *   writing on a page            saved as you go; mood seal and ink bottle in the page's corner
+ *   Esc                          put the pen down (while writing) / close the diary
  */
 export function Diary() {
-  const spreads = useMemo(() => buildSampleSpreads(), []);
+  const today = useMemo(() => todayDiaryDate(), []);
   const [phase, dispatch] = useBookState();
   const motion$ = useBookChoreography(phase, dispatch);
-  const [pages, turnDispatch] = usePageTurn(spreads.length, SAMPLE_INITIAL_SPREAD);
-  const [bookmark, setBookmark] = useState(SAMPLE_INITIAL_SPREAD);
+  const [pageTurn, turnDispatch] = usePageTurn(today);
+  const bookmark = useBookmark();
+  const diary = useDiary();
+  const bookRef = useRef<HTMLDivElement>(null);
 
   // Closed, the book is the right half of the spread; it slides to centre the spine as it opens.
   const bookX = useTransform(motion$.openProgress, [0, 1], ['-25%', '0%']);
 
   const isOpen = phase === 'open';
-  const { turning, spread } = pages;
+  const { turning, spread, latest } = pageTurn;
   const canTurn = isOpen && !turning;
+
+  // Lay the book open at the ribbon once it has been read (before the clasp can be undone).
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!bookmark.ready || placed.current) return;
+    placed.current = true;
+    if (bookmark.date) turnDispatch({ type: 'place', date: bookmark.date > today ? today : bookmark.date });
+  }, [bookmark.ready, bookmark.date, today, turnDispatch]);
+
+  // Read the open spread and its neighbours, so a turn never shows a page still loading.
+  const { ensureLoaded } = diary;
+  useEffect(() => {
+    if (!bookmark.ready) return;
+    const around = [spread, addDays(spread, -SPREAD_DAYS), addDays(spread, SPREAD_DAYS)];
+    if (turning) around.push(turning.to);
+    void ensureLoaded(around.flatMap((left) => spreadDates(left)));
+  }, [bookmark.ready, spread, turning, ensureLoaded]);
+
+  /** Lift the pen before the page moves: no caret is left in a page that is turning away. */
+  const putPenDown = useCallback(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && bookRef.current?.contains(active)) active.blur();
+  }, []);
+
+  const { flushAll } = diary;
+  const { mark } = bookmark;
 
   const turn = useCallback(
     (direction: TurnDirection) => {
-      if (canTurn) turnDispatch({ type: 'turn', direction });
+      if (!canTurn) return;
+      const target = addDays(spread, direction === 'next' ? SPREAD_DAYS : -SPREAD_DAYS);
+      if (target > latest) return;
+      putPenDown();
+      void flushAll();
+      turnDispatch({ type: 'turn', direction });
+      mark(target);
     },
-    [canTurn, turnDispatch],
+    [canTurn, spread, latest, putPenDown, flushAll, turnDispatch, mark],
   );
   const finishTurn = useCallback(() => turnDispatch({ type: 'turnFinished' }), [turnDispatch]);
 
-  const activateClasp = useCallback(() => {
-    if (phase === 'closed') dispatch({ type: 'unlock' });
-    else if (phase === 'open' && !turning) dispatch({ type: 'close' });
-  }, [phase, turning, dispatch]);
+  const pick = useCallback(
+    (date: DiaryDate) => {
+      if (!canTurn || date > today) return;
+      mark(date);
+      if (spreadStartFor(date) === spread) return;
+      putPenDown();
+      void flushAll();
+      void ensureLoaded(spreadDates(spreadStartFor(date)));
+      turnDispatch({ type: 'jump', date });
+    },
+    [canTurn, today, spread, mark, putPenDown, flushAll, ensureLoaded, turnDispatch],
+  );
 
-  // Keyboard: arrows turn pages, Escape closes. Enter/Space on the clasp come free with <button>.
+  const close = useCallback(() => {
+    putPenDown();
+    void flushAll();
+    dispatch({ type: 'close' });
+  }, [putPenDown, flushAll, dispatch]);
+
+  const activateClasp = useCallback(() => {
+    if (phase === 'closed' && bookmark.ready) dispatch({ type: 'unlock' });
+    else if (phase === 'open' && !turning) close();
+  }, [phase, bookmark.ready, turning, dispatch, close]);
+
+  // Keyboard: arrows turn pages, Escape closes. Keys meant for the writing or a slip are left alone.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (isOwnedElsewhere(event)) return;
       if (event.key === 'ArrowRight') turn('next');
       else if (event.key === 'ArrowLeft') turn('prev');
-      else if (event.key === 'Escape' && isOpen && !turning) dispatch({ type: 'close' });
+      else if (event.key === 'Escape' && isOpen && !turning) close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [turn, isOpen, turning, dispatch]);
+  }, [turn, isOpen, turning, close]);
+
+  // Stable across keystrokes, so writing on one page does not re-render the other.
+  const pagesRef = useRef(diary.pages);
+  pagesRef.current = diary.pages;
+  const { edit, retry } = diary;
+  const actions = useMemo<PageActions>(
+    () => ({
+      today,
+      edit,
+      focus: mark,
+      retrySave: (date) => void retry(date),
+      reload: (date) => void ensureLoaded([date]),
+      pick,
+      hasWriting: (date) => {
+        const page = pagesRef.current[date];
+        return page?.load === 'ready' ? !isBlankDraft(page.draft) : undefined;
+      },
+    }),
+    [today, edit, mark, retry, ensureLoaded, pick],
+  );
 
   const layout = turning ? resolveTurnLayout(turning) : null;
-  const leftSpread = spreads[layout?.staticLeftSpread ?? spread];
-  const rightSpread = spreads[layout?.staticRightSpread ?? spread];
-  const currentSpread = spreads[spread];
-  const leafFront = layout ? spreads[layout.leafFrontSpread] : undefined;
-  const leafBack = layout ? spreads[layout.leafBackSpread] : undefined;
-  if (!leftSpread || !rightSpread || !currentSpread) return null;
+  const leftDate = layout?.staticLeftSpread ?? spread;
+  const rightDate = addDays(layout?.staticRightSpread ?? spread, 1);
+  const pageOf = (date: DiaryDate) => diary.pages[date];
 
-  // The ribbon follows where the reader is heading, so it tucks away as soon as a leaf lifts.
+  // The ribbon lies in the spread holding the bookmarked day.
   const visibleSpread = turning ? turning.to : spread;
+  const markedSpread = bookmark.date ? spreadStartFor(bookmark.date) : visibleSpread;
   const ribbonPlacement: RibbonPlacement = !isOpen
     ? 'closed'
-    : bookmark === visibleSpread
+    : markedSpread === visibleSpread
       ? 'here'
-      : bookmark < visibleSpread
+      : markedSpread < visibleSpread
         ? 'before'
         : 'after';
 
   return (
     <section className="diary-scene" style={sceneStyle} aria-label="Memoirium, your diary" data-phase={phase}>
       <h1 className="sr-only">Memoirium</h1>
-      <motion.div className="diary-book" style={{ x: bookX }}>
+      <motion.div ref={bookRef} className="diary-book" style={{ x: bookX }}>
         <DiaryPages
-          leftPage={leftSpread.left}
-          rightPage={rightSpread.right}
+          leftDate={leftDate}
+          rightDate={rightDate}
+          leftPage={pageOf(leftDate)}
+          rightPage={pageOf(rightDate)}
+          actions={canTurn ? actions : undefined}
           showLeftPage={isOpen}
           openProgress={motion$.openProgress}
-          canTurnNext={canTurn && spread < spreads.length - 1}
-          canTurnPrev={canTurn && spread > 0}
+          canTurnNext={canTurn && addDays(spread, SPREAD_DAYS) <= latest}
+          canTurnPrev={canTurn}
           onTurn={turn}
         />
-        <DiaryCover coverAngle={motion$.coverAngle} openProgress={motion$.openProgress} insidePage={currentSpread.left} />
-        <BookmarkRibbon placement={ribbonPlacement} onPull={() => setBookmark(spread)} />
-        {turning && leafFront && leafBack && (
+        <DiaryCover
+          coverAngle={motion$.coverAngle}
+          openProgress={motion$.openProgress}
+          insideDate={spread}
+          insidePage={pageOf(spread)}
+        />
+        <BookmarkRibbon placement={ribbonPlacement} onPull={() => mark(spread)} />
+        {turning && layout && (
           <PageFlip
             key={`${turning.from}-${turning.to}`}
             direction={turning.direction}
-            front={leafFront.right}
-            back={leafBack.left}
+            front={{ date: addDays(layout.leafFrontSpread, 1), page: pageOf(addDays(layout.leafFrontSpread, 1)) }}
+            back={{ date: layout.leafBackSpread, page: pageOf(layout.leafBackSpread) }}
             onFinished={finishTurn}
           />
         )}
