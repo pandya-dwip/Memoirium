@@ -1,15 +1,20 @@
-import { memo, useRef, useState, type ReactNode } from 'react';
+import { memo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { Paperclip, X } from 'lucide-react';
 import { DiaryEditor } from '@/components/editor/DiaryEditor';
 import { InkBottle, InkSelector } from '@/components/editor/InkSelector';
 import { MoodSelector } from '@/components/editor/MoodSelector';
 import { SaveStatus } from '@/components/editor/SaveStatus';
 import { inkCss, inkLabel } from '@/components/editor/inks';
-import { DatePicker } from '@/components/navigation/DatePicker';
+import { PhotoStack } from '@/components/memories/PhotoStack';
+import { PhotoViewer } from '@/components/memories/PhotoViewer';
+import { SpecialMark } from '@/components/memories/SpecialMark';
+import { DatePicker, type DayMarks } from '@/components/navigation/DatePicker';
+import { SUPPORTED_PHOTO_TYPES } from '@/services/photos/photo.service';
 import type { PageState } from '@/hooks/useDiary';
 import type { DiaryDate, EntryDraft, InkColor } from '@/types/diary.types';
 import { dayNumber, dayOfYear } from '@/utils/date.utils';
 import { formatDiaryDateParts, formatDiaryHeading } from '@/utils/formatting.utils';
-import { Fleuron, Flourish } from './Ornaments';
+import { Fleuron } from './Ornaments';
 import { PageLines } from './PageLines';
 
 export type PageSide = 'left' | 'right';
@@ -24,8 +29,11 @@ export interface PageActions {
   reload: (date: DiaryDate) => void;
   /** Turn to the spread holding this date (the almanac). */
   pick: (date: DiaryDate) => void;
-  /** Whether a date has writing as far as the open pages know (undefined = ask the database). */
-  hasWriting: (date: DiaryDate) => boolean | undefined;
+  /** What the open pages know about a date (undefined = ask the database). */
+  marks: (date: DiaryDate) => DayMarks | undefined;
+  addPhotos: (date: DiaryDate, files: readonly File[]) => void;
+  removePhoto: (date: DiaryDate, id: string) => Promise<boolean>;
+  dismissPhotoNote: (date: DiaryDate) => void;
 }
 
 interface DiaryPageProps {
@@ -45,14 +53,20 @@ type Slip = 'mood' | 'ink' | 'date' | null;
 
 const PLACEHOLDERS = ['Dear diary…', 'Today I…', 'What stayed with me today…', 'A few lines for today…'] as const;
 
+const ACCEPT = SUPPORTED_PHOTO_TYPES.join(',');
+
 /**
- * One parchment page for one day: a dated header with its ink and mood seal, the ruled writing
- * area, and a footer with the day of the year (and, while writing, whether it is saved).
+ * One parchment page for one day: a dated header with its ink, paperclip and mood seal; the rule
+ * whose star marks a special memory; the ruled writing area with any photographs tucked in at
+ * its foot; and a footer with the day of the year (and, while writing, whether it is saved).
  * The side decides which edge is the gutter (shading curves into it).
  */
 export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fallbackInk = 'classic-black', children }: DiaryPageProps) {
   const [slip, setSlip] = useState<Slip>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [dropping, setDropping] = useState(false);
   const dateButton = useRef<HTMLButtonElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const { weekday, dayOfMonth, year } = formatDiaryDateParts(date);
   const day = dayNumber(date);
   const stained = day % 5 === 2;
@@ -62,6 +76,31 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
   const draft = page?.draft;
   const ink = draft?.inkColor ?? fallbackInk;
   const mood = draft?.mood ?? null;
+  const special = draft?.isSpecialMemory ?? false;
+  const photos = page?.photos ?? [];
+  const developing = page?.developing ?? 0;
+
+  const takeFiles = (files: FileList | null) => {
+    if (actions && files && files.length > 0) actions.addPhotos(date, [...files]);
+  };
+  const dropProps = writable
+    ? {
+        onDragOver: (event: DragEvent) => {
+          if (![...event.dataTransfer.types].includes('Files')) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+          setDropping(true);
+        },
+        onDragLeave: (event: DragEvent) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+        },
+        onDrop: (event: DragEvent) => {
+          event.preventDefault();
+          setDropping(false);
+          takeFiles(event.dataTransfer.files);
+        },
+      }
+    : {};
 
   const headingText = (
     <>
@@ -73,9 +112,11 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
 
   return (
     <article
-      className={`diary-page parchment diary-page--${side}${stained ? ' diary-page--stained' : ''}`}
+      className={`diary-page parchment diary-page--${side}${stained ? ' diary-page--stained' : ''}${special ? ' diary-page--special' : ''}`}
       aria-label={formatDiaryHeading(date)}
       data-date={date}
+      data-dropping={dropping || undefined}
+      {...dropProps}
     >
       <header className="diary-page__header">
         <h2 className="diary-page__heading">
@@ -101,13 +142,35 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
           <div className="diary-page__marks">
             {writable && actions ? (
               <>
-                <InkSelector
-                  ink={ink}
-                  side={side}
-                  open={slip === 'ink'}
-                  onOpenChange={(open) => setSlip(open ? 'ink' : null)}
-                  onChange={(inkColor) => actions.edit(date, { inkColor })}
-                />
+                <div className="tools-column">
+                  <InkSelector
+                    ink={ink}
+                    side={side}
+                    open={slip === 'ink'}
+                    onOpenChange={(open) => setSlip(open ? 'ink' : null)}
+                    onChange={(inkColor) => actions.edit(date, { inkColor })}
+                  />
+                  <button
+                    type="button"
+                    className="clip__trigger"
+                    aria-label="Attach photographs to this day"
+                    title="Attach photographs"
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    <Paperclip className="clip__icon" aria-hidden strokeWidth={1.7} />
+                  </button>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept={ACCEPT}
+                    multiple
+                    hidden
+                    onChange={(event) => {
+                      takeFiles(event.target.files);
+                      event.target.value = '';
+                    }}
+                  />
+                </div>
                 <MoodSelector
                   mood={mood}
                   editable
@@ -128,7 +191,15 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
           </div>
         )}
       </header>
-      <Flourish className="diary-page__rule" />
+      {future ? (
+        <SpecialMark special={false} title="" />
+      ) : (
+        <SpecialMark
+          special={special}
+          title={draft?.specialTitle ?? ''}
+          {...(writable && actions ? { onChange: (change: Partial<EntryDraft>) => actions.edit(date, change) } : {})}
+        />
+      )}
 
       <div className="writing-area">
         {actions && !future && page?.load !== 'error' ? (
@@ -146,6 +217,17 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
           />
         ) : (
           <PageLines content={draft?.content ?? ''} ink={ink} />
+        )}
+        {(photos.length > 0 || developing > 0) && (
+          <PhotoStack photos={photos} developing={developing} {...(actions ? { onOpen: (i: number) => setViewing(Math.min(i, photos.length - 1)) } : {})} />
+        )}
+        {actions && page?.photoNote && (
+          <p className="photo-note" role="alert">
+            {page.photoNote}
+            <button type="button" className="photo-note__dismiss" aria-label="Dismiss" onClick={() => actions.dismissPhotoNote(date)}>
+              <X aria-hidden strokeWidth={1.6} />
+            </button>
+          </p>
         )}
         {future && <p className="writing-area__note">This day is still to come.</p>}
         {actions && page?.load === 'error' && (
@@ -169,7 +251,7 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
         <DatePicker
           selected={date}
           today={actions.today}
-          hasWriting={actions.hasWriting}
+          marks={actions.marks}
           anchorRef={dateButton}
           side={side}
           onClose={() => setSlip(null)}
@@ -177,6 +259,16 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
             setSlip(null);
             actions.pick(picked);
           }}
+        />
+      )}
+      {actions && viewing !== null && photos.length > 0 && (
+        <PhotoViewer
+          date={date}
+          photos={photos}
+          index={Math.min(viewing, photos.length - 1)}
+          onIndexChange={setViewing}
+          onRemove={(id) => actions.removePhoto(date, id)}
+          onClose={() => setViewing(null)}
         />
       )}
       {children}

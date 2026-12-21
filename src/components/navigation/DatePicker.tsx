@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageSlip } from '@/components/common/PageSlip';
-import { useMonthEntryDates } from '@/hooks/useMonthEntryDates';
+import { GiltStar } from '@/components/diary/Ornaments';
+import { useMonthMarks } from '@/hooks/useMonthMarks';
 import type { DiaryDate } from '@/types/diary.types';
 import { addDays, fromDiaryDate, monthGrid } from '@/utils/date.utils';
 import { formatDiaryHeading, formatMonthTitle } from '@/utils/formatting.utils';
@@ -13,14 +14,20 @@ interface DatePickerProps {
   selected: DiaryDate;
   today: DiaryDate;
   /**
-   * Whether a date has writing, as the open pages know it (drafts not yet saved included).
+   * What the open pages know about a date (drafts not yet saved included).
    * `undefined` = not known here, ask the database.
    */
-  hasWriting: (date: DiaryDate) => boolean | undefined;
+  marks: (date: DiaryDate) => DayMarks | undefined;
   anchorRef: RefObject<HTMLElement | null>;
   side: 'left' | 'right';
   onPick: (date: DiaryDate) => void;
   onClose: () => void;
+}
+
+/** A day's marks in the almanac: a dot of ink for writing, a gilt star for a special memory. */
+export interface DayMarks {
+  written: boolean;
+  special: boolean;
 }
 
 interface Month {
@@ -50,10 +57,10 @@ function addMonths(date: DiaryDate, by: number): DiaryDate {
  * Keyboard: arrows move by day/week, PageUp/PageDown by month, Home/End to the week's ends,
  * Enter or Space chooses, Esc closes.
  */
-export function DatePicker({ selected, today, hasWriting, anchorRef, side, onPick, onClose }: DatePickerProps) {
+export function DatePicker({ selected, today, marks, anchorRef, side, onPick, onClose }: DatePickerProps) {
   const [focused, setFocused] = useState<DiaryDate>(selected > today ? today : selected);
   const [shown, setShown] = useState<Month>(() => monthOf(focused));
-  const stored = useMonthEntryDates(shown.year, shown.month);
+  const stored = useMonthMarks(shown.year, shown.month);
   const grid = useRef<HTMLDivElement>(null);
   const moveFocus = useRef(false);
 
@@ -100,7 +107,8 @@ export function DatePicker({ selected, today, hasWriting, anchorRef, side, onPic
     focusDate(move());
   };
 
-  const dotted = (date: DiaryDate) => hasWriting(date) ?? stored?.has(date) ?? false;
+  const marksOf = (date: DiaryDate): DayMarks =>
+    marks(date) ?? { written: stored?.written.has(date) ?? false, special: stored?.special.has(date) ?? false };
 
   return (
     <PageSlip label="Choose a day" className={`slip--almanac slip--${side}`} anchorRef={anchorRef} onClose={onClose}>
@@ -136,22 +144,15 @@ export function DatePicker({ selected, today, hasWriting, anchorRef, side, onPic
                 <span key={d} role="gridcell" className="almanac__blank" />
               ) : (
                 <span key={date} role="gridcell" aria-selected={date === selected}>
-                  <button
-                    type="button"
-                    className="almanac__day"
-                    data-date={date}
-                    data-today={date === today || undefined}
-                    data-selected={date === selected || undefined}
-                    data-written={dotted(date) || undefined}
-                    data-autofocus={date === focused ? '' : undefined}
-                    tabIndex={date === focused ? 0 : -1}
-                    disabled={date > today}
-                    aria-label={`${formatDiaryHeading(date)}${dotted(date) ? ', written' : ''}${date === today ? ', today' : ''}`}
-                    onClick={() => onPick(date)}
-                    onFocus={() => setFocused(date)}
-                  >
-                    {Number(date.slice(8, 10))}
-                  </button>
+                  <DayButton
+                    date={date}
+                    today={today}
+                    selected={selected}
+                    focused={focused}
+                    marks={marksOf(date)}
+                    onPick={onPick}
+                    onFocus={setFocused}
+                  />
                 </span>
               ),
             )}
@@ -162,12 +163,47 @@ export function DatePicker({ selected, today, hasWriting, anchorRef, side, onPic
       <div className="almanac__foot">
         <span className="almanac__legend">
           <span className="almanac__dot" aria-hidden /> written
+          <GiltStar className="almanac__legend-star" /> special
         </span>
         <button type="button" className="slip__quiet-action" onClick={() => onPick(today)}>
           Today
         </button>
       </div>
     </PageSlip>
+  );
+}
+
+interface DayButtonProps {
+  date: DiaryDate;
+  today: DiaryDate;
+  selected: DiaryDate;
+  focused: DiaryDate;
+  marks: DayMarks;
+  onPick: (date: DiaryDate) => void;
+  onFocus: (date: DiaryDate) => void;
+}
+
+function DayButton({ date, today, selected, focused, marks, onPick, onFocus }: DayButtonProps) {
+  const notes = [marks.special && 'special memory', marks.written && !marks.special && 'written', date === today && 'today'].filter(Boolean);
+  return (
+    <button
+      type="button"
+      className="almanac__day"
+      data-date={date}
+      data-today={date === today || undefined}
+      data-selected={date === selected || undefined}
+      data-written={marks.written || undefined}
+      data-special={marks.special || undefined}
+      data-autofocus={date === focused ? '' : undefined}
+      tabIndex={date === focused ? 0 : -1}
+      disabled={date > today}
+      aria-label={[formatDiaryHeading(date), ...notes].join(', ')}
+      onClick={() => onPick(date)}
+      onFocus={() => onFocus(date)}
+    >
+      {Number(date.slice(8, 10))}
+      {marks.special && <GiltStar className="almanac__star" />}
+    </button>
   );
 }
 

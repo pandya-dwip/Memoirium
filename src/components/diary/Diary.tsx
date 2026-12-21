@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type CSSProperties, type Ref } from 'react';
 import { motion, useTransform } from 'framer-motion';
 import { useBookChoreography } from '@/hooks/useBookChoreography';
 import { useBookmark } from '@/hooks/useBookmark';
@@ -6,6 +6,7 @@ import { useBookState } from '@/hooks/useBookState';
 import { useDiary } from '@/hooks/useDiary';
 import { resolveTurnLayout, usePageTurn, type TurnDirection } from '@/hooks/usePageTurn';
 import { ASSETS } from '@/services/assets/asset.manifest';
+import { useSound } from '@/store/audio.context';
 import { isBlankDraft, type DiaryDate } from '@/types/diary.types';
 import { addDays, spreadDates, spreadStartFor, todayDiaryDate } from '@/utils/date.utils';
 import { BookClasp } from './BookClasp';
@@ -31,6 +32,25 @@ function isOwnedElsewhere(event: KeyboardEvent): boolean {
   return target.isContentEditable || target.matches('textarea, input, select') || Boolean(target.closest('[data-diary-control]'));
 }
 
+/** What the desk (search) can ask of the diary. */
+export interface DiaryHandle {
+  /** Opens the diary at `date`: turns to it if open, or lays the book open there if closed. */
+  goTo: (date: DiaryDate) => void;
+  /** Undoes the clasp and opens the book, if it is closed (after the PIN was entered). */
+  open: () => void;
+  /** Writes pending edits now (so a search sees them). */
+  flush: () => Promise<boolean>;
+}
+
+interface DiaryProps {
+  /** While locked the diary shows no pages and will not open; the clasp asks for the PIN instead. */
+  locked: boolean;
+  onLockedClasp: () => void;
+  /** The book has been closed and fastened (the lock re-engages here). */
+  onFastened?: () => void;
+  ref?: Ref<DiaryHandle>;
+}
+
 /**
  * The diary as a physical object holding the writer's real entries. Owns its physical state
  * (closed → unlocking → opening → open → closing → locking) and which spread lies open; every
@@ -46,7 +66,8 @@ function isOwnedElsewhere(event: KeyboardEvent): boolean {
  *   writing on a page            saved as you go; mood seal and ink bottle in the page's corner
  *   Esc                          put the pen down (while writing) / close the diary
  */
-export function Diary() {
+export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
+  const play = useSound();
   const today = useMemo(() => todayDiaryDate(), []);
   const [phase, dispatch] = useBookState();
   const motion$ = useBookChoreography(phase, dispatch);
@@ -71,13 +92,36 @@ export function Diary() {
   }, [bookmark.ready, bookmark.date, today, turnDispatch]);
 
   // Read the open spread and its neighbours, so a turn never shows a page still loading.
-  const { ensureLoaded } = diary;
+  const { ensureLoaded, clear } = diary;
   useEffect(() => {
-    if (!bookmark.ready) return;
+    if (!bookmark.ready || locked) return;
     const around = [spread, addDays(spread, -SPREAD_DAYS), addDays(spread, SPREAD_DAYS)];
     if (turning) around.push(turning.to);
     void ensureLoaded(around.flatMap((left) => spreadDates(left)));
-  }, [bookmark.ready, spread, turning, ensureLoaded]);
+  }, [bookmark.ready, locked, spread, turning, ensureLoaded]);
+
+  // Locking again forgets every page held in memory (after saving it).
+  useEffect(() => {
+    if (locked) void clear();
+  }, [locked, clear]);
+
+  // The book's sounds follow its physical state, so they play once per movement.
+  const previousPhase = useRef(phase);
+  useEffect(() => {
+    const before = previousPhase.current;
+    previousPhase.current = phase;
+    if (before === phase) return;
+    if (phase === 'unlocking') play('claspUnlock');
+    else if (phase === 'opening') play('coverOpen');
+    else if (phase === 'closing') play('coverClose');
+    else if (phase === 'locking') play('claspLock');
+    else if (phase === 'closed' && before === 'locking') onFastened?.();
+  }, [phase, play, onFastened]);
+
+  const turningKey = turning ? `${turning.from}-${turning.to}` : null;
+  useEffect(() => {
+    if (turningKey) play('pageTurn');
+  }, [turningKey, play]);
 
   /** Lift the pen before the page moves: no caret is left in a page that is turning away. */
   const putPenDown = useCallback(() => {
@@ -122,9 +166,30 @@ export function Diary() {
   }, [putPenDown, flushAll, dispatch]);
 
   const activateClasp = useCallback(() => {
-    if (phase === 'closed' && bookmark.ready) dispatch({ type: 'unlock' });
+    if (phase === 'closed' && locked) onLockedClasp();
+    else if (phase === 'closed' && bookmark.ready) dispatch({ type: 'unlock' });
     else if (phase === 'open' && !turning) close();
-  }, [phase, bookmark.ready, turning, dispatch, close]);
+  }, [phase, locked, onLockedClasp, bookmark.ready, turning, dispatch, close]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      goTo: (date) => {
+        if (date > today) return;
+        if (phase === 'open') pick(date);
+        else if (phase === 'closed' && !locked && bookmark.ready) {
+          mark(date);
+          turnDispatch({ type: 'place', date });
+          dispatch({ type: 'unlock' });
+        }
+      },
+      open: () => {
+        if (phase === 'closed' && !locked && bookmark.ready) dispatch({ type: 'unlock' });
+      },
+      flush: flushAll,
+    }),
+    [today, phase, pick, locked, bookmark.ready, mark, turnDispatch, dispatch, flushAll],
+  );
 
   // Keyboard: arrows turn pages, Escape closes. Keys meant for the writing or a slip are left alone.
   useEffect(() => {
@@ -141,27 +206,36 @@ export function Diary() {
   // Stable across keystrokes, so writing on one page does not re-render the other.
   const pagesRef = useRef(diary.pages);
   pagesRef.current = diary.pages;
-  const { edit, retry } = diary;
+  const { edit, retry, addPhotos, removePhoto, dismissPhotoNote } = diary;
   const actions = useMemo<PageActions>(
     () => ({
       today,
-      edit,
+      edit: (date, change) => {
+        const before = pagesRef.current[date]?.draft.content;
+        edit(date, change);
+        // The nib on paper: only while words are being added, and rate-limited by the engine.
+        if (change.content !== undefined && before !== undefined && change.content.length > before.length) play('pen');
+      },
       focus: mark,
       retrySave: (date) => void retry(date),
       reload: (date) => void ensureLoaded([date]),
       pick,
-      hasWriting: (date) => {
+      marks: (date) => {
         const page = pagesRef.current[date];
-        return page?.load === 'ready' ? !isBlankDraft(page.draft) : undefined;
+        if (page?.load !== 'ready') return undefined;
+        return { written: !isBlankDraft(page.draft) || page.photos.length > 0, special: page.draft.isSpecialMemory };
       },
+      addPhotos: (date, files) => void addPhotos(date, files),
+      removePhoto,
+      dismissPhotoNote,
     }),
-    [today, edit, mark, retry, ensureLoaded, pick],
+    [today, edit, play, mark, retry, ensureLoaded, pick, addPhotos, removePhoto, dismissPhotoNote],
   );
 
   const layout = turning ? resolveTurnLayout(turning) : null;
   const leftDate = layout?.staticLeftSpread ?? spread;
   const rightDate = addDays(layout?.staticRightSpread ?? spread, 1);
-  const pageOf = (date: DiaryDate) => diary.pages[date];
+  const pageOf = (date: DiaryDate) => (locked ? undefined : diary.pages[date]);
 
   // The ribbon lies in the spread holding the bookmarked day.
   const visibleSpread = turning ? turning.to : spread;
@@ -196,7 +270,13 @@ export function Diary() {
           insideDate={spread}
           insidePage={pageOf(spread)}
         />
-        <BookmarkRibbon placement={ribbonPlacement} onPull={() => mark(spread)} />
+        <BookmarkRibbon
+          placement={ribbonPlacement}
+          onPull={() => {
+            play('ribbon');
+            mark(spread);
+          }}
+        />
         {turning && layout && (
           <PageFlip
             key={`${turning.from}-${turning.to}`}

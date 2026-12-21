@@ -1,4 +1,4 @@
-import { INK_COLORS, type DiaryEntryInput, type InkColor } from '@/types/diary.types';
+import { INK_COLORS, SPECIAL_TITLE_MAX, type DiaryEntryInput, type InkColor } from '@/types/diary.types';
 import { MOODS, type Mood } from '@/types/mood.types';
 import { isValidDiaryDate } from './date.utils';
 
@@ -38,5 +38,11 @@ export function assertDiaryEntryInput(input: DiaryEntryInput): void {
   }
   if (input.isSpecialMemory !== undefined && typeof input.isSpecialMemory !== 'boolean') {
     throw new ValidationError('isSpecialMemory must be a boolean.');
+  }
+  if (input.specialTitle !== undefined && input.specialTitle !== null) {
+    if (typeof input.specialTitle !== 'string') throw new ValidationError('specialTitle must be a string or null.');
+    if (input.specialTitle.length > SPECIAL_TITLE_MAX) {
+      throw new ValidationError(`specialTitle must be at most ${SPECIAL_TITLE_MAX} characters.`);
+    }
   }
 }

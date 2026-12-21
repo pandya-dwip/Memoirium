@@ -10,7 +10,7 @@ import { DuplicateEntryError, EntryNotFoundError, isConstraintError } from './er
  * Entries are addressed by their calendar date, which is unique.
  */
 
-function buildEntry(date: DiaryDate, input: DiaryEntryInput): DiaryEntry {
+export function buildEntry(date: DiaryDate, input: DiaryEntryInput): DiaryEntry {
   const timestamp = nowIso();
   return {
     id: crypto.randomUUID(),
@@ -20,6 +20,7 @@ function buildEntry(date: DiaryDate, input: DiaryEntryInput): DiaryEntry {
     inkColor: input.inkColor ?? DEFAULT_SETTINGS.selectedInkColor,
     photos: input.photos ?? [],
     isSpecialMemory: input.isSpecialMemory ?? false,
+    specialTitle: input.specialTitle ?? null,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -80,13 +81,22 @@ export async function saveEntry(date: DiaryDate, input: DiaryEntryInput): Promis
   });
 }
 
+/** The stored form of a draft's special-memory fields. */
+function specialFields(draft: EntryDraft): Pick<DiaryEntry, 'isSpecialMemory' | 'specialTitle'> {
+  const title = draft.specialTitle.trim();
+  return { isSpecialMemory: draft.isSpecialMemory, specialTitle: draft.isSpecialMemory && title ? title : null };
+}
+
 /**
  * Writes the writer's whole draft for `date` in one transaction: the call the autosaver makes.
+ * The draft is words, mood, ink and special-memory mark; photographs are never part of it and
+ * are never touched here (see photo.repository.ts).
  *
  * - Non-blank draft: creates the entry, or updates it in place (same id, same `createdAt`,
  *   fresh `updatedAt`). Never a second entry for the date.
- * - Blank draft (no words, no mood): removes any stored entry and stores nothing, so merely
- *   opening a page or erasing it back to empty does not leave an entry behind.
+ * - Blank draft (no words, no mood, not special): removes the stored entry, so merely opening a
+ *   page or erasing it back to empty leaves nothing behind. An entry holding photographs is
+ *   kept (with its words cleared): erasing text never removes photographs.
  * - If nothing changed, nothing is written and `updatedAt` is left alone.
  *
  * Returns the stored entry, or null if the date now has none.
@@ -94,9 +104,10 @@ export async function saveEntry(date: DiaryDate, input: DiaryEntryInput): Promis
 export async function syncEntry(date: DiaryDate, draft: EntryDraft): Promise<DiaryEntry | null> {
   assertDiaryDate(date);
   assertDiaryEntryInput(draft);
+  const special = specialFields(draft);
   return db.transaction('rw', db.entries, async () => {
     const existing = await db.entries.where('date').equals(date).first();
-    if (isBlankDraft(draft)) {
+    if (isBlankDraft(draft) && !(existing && existing.photos.length > 0)) {
       if (existing) await db.entries.delete(existing.id);
       return null;
     }
@@ -104,16 +115,37 @@ export async function syncEntry(date: DiaryDate, draft: EntryDraft): Promise<Dia
       existing &&
       existing.content === draft.content &&
       existing.mood === draft.mood &&
-      existing.inkColor === draft.inkColor
+      existing.inkColor === draft.inkColor &&
+      existing.isSpecialMemory === special.isSpecialMemory &&
+      existing.specialTitle === special.specialTitle
     ) {
       return existing;
     }
-    const next: DiaryEntry = existing
-      ? { ...existing, content: draft.content, mood: draft.mood, inkColor: draft.inkColor, updatedAt: nowIso() }
-      : buildEntry(date, draft);
+    const fields = { content: draft.content, mood: draft.mood, inkColor: draft.inkColor, ...special };
+    const next: DiaryEntry = existing ? { ...existing, ...fields, updatedAt: nowIso() } : buildEntry(date, fields);
     await db.entries.put(next);
     return next;
   });
+}
+
+/** Days in [from, to] with an entry, and which of them are special memories (for the almanac). */
+export async function listEntryMarksInRange(
+  from: DiaryDate,
+  to: DiaryDate,
+): Promise<{ written: DiaryDate[]; special: DiaryDate[] }> {
+  assertDiaryDate(from);
+  assertDiaryDate(to);
+  const written: DiaryDate[] = [];
+  const special: DiaryDate[] = [];
+  // At most a month of entries: text only (images live in other tables).
+  await db.entries
+    .where('date')
+    .between(from, to, true, true)
+    .each((entry) => {
+      written.push(entry.date);
+      if (entry.isSpecialMemory) special.push(entry.date);
+    });
+  return { written, special };
 }
 
 /** Entries for several dates at once (e.g. both pages of a spread), keyed by date. Missing dates are absent. */

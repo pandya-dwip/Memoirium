@@ -1,27 +1,52 @@
 import type { DiaryDate, InkColor } from './diary.types';
 
 /**
- * Optional lock for the diary. Only a salted hash is ever stored — never the passphrase.
- * Implemented in a later milestone; the shape is fixed now so the schema is stable.
+ * Optional PIN lock. Only a PBKDF2 derivation of the PIN and its random salt are stored, never
+ * the PIN itself. This locks the app, it does not encrypt the stored diary (see lock.service.ts).
  */
 export interface AppLockConfig {
   enabled: boolean;
-  /** Hex-encoded hash of the passphrase (e.g. PBKDF2/SHA-256). */
+  /** Hex-encoded PBKDF2-SHA-256 output for the PIN. */
   passphraseHash: string | null;
-  /** Hex-encoded random salt. */
+  /** Hex-encoded random salt, unique to this PIN. */
   salt: string | null;
+  /** PBKDF2 iteration count used for `passphraseHash` (stored so it can be raised later). */
+  iterations: number;
   /** Optional hint shown on the lock screen. */
   hint: string | null;
 }
 
+/** Failed PIN attempts, persisted so reloading the page does not reset the throttle. */
+export interface LockAttempts {
+  failures: number;
+  /** ISO time before which no attempt is accepted, or null. */
+  lockedUntil: string | null;
+}
+
+export const ATMOSPHERE_PERIODS = ['morning', 'afternoon', 'evening', 'night'] as const;
+export type AtmospherePeriod = (typeof ATMOSPHERE_PERIODS)[number];
+/** `auto` follows the local clock; a period name fixes the light. */
+export type AtmospherePreference = 'auto' | AtmospherePeriod;
+
+export const AMBIENT_SOUNDS = ['rain', 'wind', 'fireplace', 'night'] as const;
+export type AmbientSound = (typeof AMBIENT_SOUNDS)[number];
+
 export interface AppSettings {
   lastVisitedDate: DiaryDate | null;
+  /** Interaction sounds: clasp, cover, pages, ribbon. */
   soundEffectsEnabled: boolean;
+  /** 0–1. */
+  effectsVolume: number;
+  /** The pen's faint scratch while writing (an interaction sound with its own switch). */
+  penSoundEnabled: boolean;
   ambientAudioEnabled: boolean;
-  /** 0–1 master volume. */
-  volume: number;
+  ambientSound: AmbientSound;
+  /** 0–1. */
+  ambientVolume: number;
   selectedInkColor: InkColor;
+  atmosphere: AtmospherePreference;
   lock: AppLockConfig;
+  lockAttempts: LockAttempts;
   /** Reduce motion regardless of OS preference. */
   reducedMotion: boolean;
 }

@@ -4,26 +4,50 @@ import type { AppSettings } from '@/types/settings.types';
 export const APP_CONFIG = {
   name: 'Memoirium',
   version: '0.1.0',
-  milestone: 'M3 — Writing & Diary Management',
+  milestone: 'M4 — Memories, Atmosphere & Personalization',
   database: {
     name: 'memoirium',
   },
   /** Quiet time after the last change before an entry is written to IndexedDB. */
   autosaveDelayMs: 800,
+  photos: {
+    /** Files above this are refused before decoding (a phone photo is typically 2–8 MB). */
+    maxFileBytes: 30 * 1024 * 1024,
+    /** Photographs per day. */
+    maxPerDate: 12,
+    /** Stored images are scaled down to this long edge (and re-encoded) when larger. */
+    maxStoredEdge: 2560,
+    /** Thumbnails shown on the page. */
+    thumbnailEdge: 360,
+  },
+  lock: {
+    /** PBKDF2-SHA-256 iterations (OWASP 2023 recommendation for SHA-256). */
+    iterations: 600_000,
+    /** Failures allowed before the first pause, the first pause, and the longest pause. */
+    freeAttempts: 5,
+    baseLockoutMs: 30_000,
+    maxLockoutMs: 15 * 60_000,
+  },
 } as const;
 
 /** Values used for any setting the user has never changed. */
 export const DEFAULT_SETTINGS: AppSettings = {
   lastVisitedDate: null,
   soundEffectsEnabled: true,
+  effectsVolume: 0.5,
+  penSoundEnabled: false,
   ambientAudioEnabled: false,
-  volume: 0.6,
+  ambientSound: 'rain',
+  ambientVolume: 0.35,
   selectedInkColor: 'classic-black',
+  atmosphere: 'auto',
   lock: {
     enabled: false,
     passphraseHash: null,
     salt: null,
+    iterations: APP_CONFIG.lock.iterations,
     hint: null,
   },
+  lockAttempts: { failures: 0, lockedUntil: null },
   reducedMotion: false,
 };

@@ -6,6 +6,8 @@ const draft = (content: string, extra: Partial<EntryDraft> = {}): EntryDraft => 
   content,
   mood: null,
   inkColor: 'classic-black',
+  isSpecialMemory: false,
+  specialTitle: '',
   ...extra,
 });
 

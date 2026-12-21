@@ -2,8 +2,9 @@
 
 | File | Milestone | Role |
 | --- | --- | --- |
-| `DeskEnvironment.tsx` | M2 | Full-screen walnut desk: grain, varnish sheen and wear, candlelight pool; hosts the diary. |
-| `Lighting.tsx` | M2 (M4) | Vignette and drifting dust motes. M4 adds candle flicker and magical effects. |
-| `AudioControls.tsx` | M4 | Sound-effect and ambient toggles, bound to settings. |
+| `DeskEnvironment.tsx` | M2, M4 | Full-screen walnut desk; sets `data-atmosphere` (morning / afternoon / evening / night) from `useAtmosphere`; daylight and candlelight layers under the diary; an `overlay` slot above the shading for the desk tools and lock plate. |
+| `Lighting.tsx` | M2, M4 | Day wash, lamplight warmth, night shading, vignette and drifting dust motes. |
 
-Styles: `src/styles/atmosphere.css`.
+Each light layer is always present; only its opacity changes, cross-fading over 3.5 s (instant
+with reduced motion). Only the candle flame flickers, and only in the evening and at night.
+Styles: `src/styles/atmosphere.css`. Period logic: `src/services/atmosphere/atmosphere.ts`.

@@ -13,13 +13,17 @@ const MOTES: ReadonlyArray<{ x: number; y: number; size: number; duration: numbe
 ];
 
 /**
- * Warm candlelight falling from the upper left, a vignette that lets the room recede into
- * darkness, and a few drifting motes of dust. Purely decorative and static apart from the motes
- * (CSS transform/opacity only). M4 adds the flicker and magical effects.
+ * The room's light laid over the scene: a wash of window light by day, amber warmth in the
+ * evening, the dark of night drawing in around the desk, the vignette, and a few drifting motes
+ * of dust. The centre of every layer stays clear, so the pages read the same at any hour.
+ * Each layer's opacity is set per time of day in atmosphere.css.
  */
 export const Lighting = memo(function Lighting() {
   return (
     <>
+      <div className="atmo-daywash" aria-hidden />
+      <div className="atmo-warmth" aria-hidden />
+      <div className="atmo-night" aria-hidden />
       <div className="lighting-vignette" aria-hidden />
       <div className="lighting-motes" aria-hidden>
         {MOTES.map((m, i) => (

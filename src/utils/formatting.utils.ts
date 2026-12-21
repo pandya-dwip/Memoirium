@@ -61,3 +61,11 @@ export function countWords(text: string): number {
 export function formatMonthTitle(year: number, month: number, locale = 'en-GB'): string {
   return new Date(year, month - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 }
+
+/** "Try again in 28 seconds" / "in 2 minutes". */
+export function formatWait(ms: number): string {
+  const seconds = Math.ceil(ms / 1000);
+  if (seconds < 90) return `${seconds} second${seconds === 1 ? '' : 's'}`;
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minutes`;
+}

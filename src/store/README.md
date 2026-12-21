@@ -1,8 +1,13 @@
 # store
 
-Reserved for app-wide state, using **React context + hooks only** (no Redux/Zustand).
+App-wide state, using **React context + hooks only** (no Redux/Zustand). IndexedDB stays the
+source of truth; providers are registered in `src/app/AppProviders.tsx`.
 
-M3 did not need it. All diary state belongs to the book, so it lives in hooks owned by
-`components/diary/Diary.tsx`: `useDiary`, `useBookmark` and `usePageTurn`. IndexedDB remains the
-source of truth. Add a provider here (registered in `src/app/AppProviders.tsx`) only when a second,
-separate part of the UI needs the same state, for example the settings controls in M4.
+| File | Milestone | Role |
+| --- | --- | --- |
+| `settings.context.ts` | M4 | `SettingsStore` type and `useSettings()`: `{ ready, settings, update, reload }`. |
+| `SettingsProvider.tsx` | M4 | Loads all settings once, saves changes through `updateSettings` (optimistic, reloads on failure). Used by the preferences, the atmosphere, the audio and the lock. |
+| `audio.context.ts` | M4 | `useSound()`: a `play(effect)` function; silent by default (tests, no provider). |
+| `AudioProvider.tsx` | M4 | Owns one `AudioEngine`: unlocks it on the first pointer/key gesture, mirrors the sound preferences into it, suspends while the tab is hidden, disposes on unmount. |
+
+Book state (pages, drafts, bookmark, turning) still lives in hooks owned by `Diary.tsx`.

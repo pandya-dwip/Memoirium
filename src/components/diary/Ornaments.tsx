@@ -9,14 +9,14 @@ import { useId, type SVGProps } from 'react';
 type OrnamentProps = SVGProps<SVGSVGElement>;
 
 /** Horizontal divider: a lozenge between two hairlines ending in scrolls. */
-export function Flourish(props: OrnamentProps) {
+export function Flourish({ bare = false, ...props }: OrnamentProps & { bare?: boolean }) {
   return (
     <svg viewBox="0 0 200 20" fill="none" stroke="currentColor" aria-hidden {...props}>
       <path d="M88 10H24M112 10h64" strokeWidth="0.9" />
       <path d="M24 10c-6 0-9-5-5-7.2 3.4-1.8 6 2.6 2.6 4" strokeWidth="0.9" />
       <path d="M176 10c6 0 9-5 5-7.2-3.4-1.8-6 2.6-2.6 4" strokeWidth="0.9" />
-      <path d="M100 3.5 106.5 10 100 16.5 93.5 10Z" fill="currentColor" stroke="none" />
-      <path d="M100 6.5 103.5 10 100 13.5 96.5 10Z" fill="none" strokeWidth="0.6" opacity="0.6" />
+      {!bare && <path d="M100 3.5 106.5 10 100 16.5 93.5 10Z" fill="currentColor" stroke="none" />}
+      {!bare && <path d="M100 6.5 103.5 10 100 13.5 96.5 10Z" fill="none" strokeWidth="0.6" opacity="0.6" />}
       <circle cx="85" cy="10" r="1.6" fill="currentColor" stroke="none" />
       <circle cx="115" cy="10" r="1.6" fill="currentColor" stroke="none" />
       <path d="M60 10c4-3.5 9-3.5 12 0M140 10c-4-3.5-9-3.5-12 0" strokeWidth="0.7" opacity="0.7" />
@@ -177,6 +177,22 @@ export function ClaspKeeper(props: OrnamentProps) {
       ].map(([cx, cy]) => (
         <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.8" fill={`url(#${id}-rivet)`} />
       ))}
+    </svg>
+  );
+}
+
+/** An eight-pointed star, as stamped in gold leaf: the mark of a special memory. */
+export function GiltStar(props: OrnamentProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden {...props}>
+      <path
+        d="M12 1.5 13.6 8 19.4 4.6 16 10.4 22.5 12 16 13.6 19.4 19.4 13.6 16 12 22.5 10.4 16 4.6 19.4 8 13.6 1.5 12 8 10.4 4.6 4.6 10.4 8Z"
+        fill="var(--star-fill, currentColor)"
+        stroke="var(--star-stroke, none)"
+        strokeWidth="0.9"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="2.2" fill="var(--star-eye, none)" />
     </svg>
   );
 }

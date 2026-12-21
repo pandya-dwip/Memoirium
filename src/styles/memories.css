@@ -1,0 +1,501 @@
+/*
+ * MEMOIRIUM — memories on the page (M4): the paperclip, the special-memory star and title,
+ * photographs tucked into the page, and the photograph held up to the light.
+ * Inside the book 1em = one book unit (--u), as in diary.css.
+ */
+
+/* ───────────────────────── Paperclip (under the ink bottle) ───────────────────────── */
+
+.tools-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05em;
+}
+
+.clip__trigger {
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.35em;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3em;
+  background: none;
+  color: var(--color-bronze-500);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.clip__icon {
+  width: 1.05em;
+  height: 1.05em;
+  rotate: -30deg;
+  filter: drop-shadow(0.03em 0.06em 0.04em rgb(40 20 6 / 0.35));
+  transition: rotate 0.25s ease;
+}
+
+.clip__trigger:hover {
+  color: var(--color-gold-600);
+}
+
+.clip__trigger:hover .clip__icon {
+  rotate: -18deg;
+}
+
+.clip__trigger:focus-visible {
+  outline: 0.08em dashed var(--color-bronze-500);
+  outline-offset: 0.05em;
+}
+
+/* ───────────────────────── Special memory ───────────────────────── */
+
+.special-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.special-mark__rule {
+  position: relative;
+  width: 100%;
+}
+
+.special-mark__toggle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  padding: 0.1em;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: rgb(107 74 47 / 0.55);
+  translate: -50% -50%;
+}
+
+button.special-mark__toggle {
+  cursor: pointer;
+}
+
+.special-mark__star {
+  width: 100%;
+  height: 100%;
+  --star-fill: rgb(107 74 47 / 0.12);
+  --star-stroke: currentColor;
+  transition:
+    transform 0.3s var(--ease-page, ease),
+    filter 0.3s ease;
+}
+
+button.special-mark__toggle:hover {
+  color: var(--color-gold-600);
+}
+
+button.special-mark__toggle:hover .special-mark__star {
+  transform: rotate(22.5deg) scale(1.1);
+}
+
+.special-mark__toggle:focus-visible {
+  outline: 0.08em dashed var(--color-bronze-500);
+}
+
+/* Stamped in gold leaf. */
+.special-mark--on .special-mark__toggle {
+  color: #b38a3e;
+}
+
+.special-mark--on .special-mark__star {
+  --star-fill: currentColor;
+  --star-stroke: #7d5b22;
+  --star-eye: #f0d99c;
+  filter: drop-shadow(0 0 0.18em rgb(230 190 110 / 0.55)) drop-shadow(0 0.04em 0.02em rgb(70 40 10 / 0.5));
+}
+
+.special-mark--on .diary-page__rule {
+  color: rgb(150 110 45 / 0.75);
+}
+
+.special-mark__title {
+  width: 85%;
+  margin: -0.2em 0 0.2em;
+  padding: 0;
+  border: 0;
+  border-bottom: 0.05em dashed transparent;
+  outline: none;
+  background: none;
+  font-family: var(--font-hand);
+  font-size: 0.86em;
+  line-height: 1.5;
+  text-align: center;
+  color: #7a5520;
+  text-shadow: 0 0 0.03em rgb(122 85 32 / 0.4);
+}
+
+input.special-mark__title:placeholder-shown,
+input.special-mark__title:focus {
+  border-bottom-color: rgb(150 110 45 / 0.4);
+}
+
+.special-mark__title::placeholder {
+  color: rgb(122 85 32 / 0.45);
+}
+
+/* A hairline of gilt framing the page of a special memory. */
+.diary-page--special::after {
+  content: '';
+  position: absolute;
+  inset: 0.85em;
+  border: 0.05em solid rgb(184 146 74 / 0.4);
+  border-radius: 0.2em;
+  box-shadow: inset 0 0 0 0.18em rgb(184 146 74 / 0.08);
+  pointer-events: none;
+}
+
+/* ───────────────────────── Photographs on the page ───────────────────────── */
+
+.photo-stack {
+  position: relative;
+  flex-shrink: 0;
+  width: 12.5em;
+  height: 6.3em;
+  margin-top: 0.35em;
+}
+
+/* Tucked in on the gutter side, clear of the turning corner. */
+.diary-page--right .photo-stack {
+  align-self: flex-start;
+}
+
+.diary-page--left .photo-stack {
+  align-self: flex-end;
+}
+
+.print {
+  position: absolute;
+  top: var(--print-y, 0);
+  left: var(--print-x, 0);
+  width: 4.7em;
+  padding: 0.28em 0.28em 0.85em;
+  border: 0;
+  border-radius: 0.06em;
+  background: #f5efe0;
+  box-shadow:
+    0 0.14em 0.28em rgb(40 20 6 / 0.35),
+    0 0 0 0.03em rgb(120 90 50 / 0.18);
+  transform: rotate(var(--print-rotate, 0deg));
+  transition:
+    transform 0.28s var(--ease-page, ease),
+    box-shadow 0.28s ease;
+}
+
+.diary-page--left .print {
+  right: var(--print-x, 0);
+  left: auto;
+}
+
+/* A strip of old tape holding each print to the page. */
+.print::before {
+  content: '';
+  position: absolute;
+  top: -0.28em;
+  left: 50%;
+  width: 1.7em;
+  height: 0.55em;
+  translate: -50% 0;
+  rotate: -4deg;
+  background: rgb(232 220 188 / 0.72);
+  box-shadow: 0 0.02em 0.05em rgb(60 40 20 / 0.18);
+}
+
+button.print {
+  cursor: zoom-in;
+}
+
+button.print:hover,
+button.print:focus-visible {
+  z-index: 10 !important;
+  outline: none;
+  transform: rotate(0deg) translateY(-0.3em) scale(1.05);
+  box-shadow:
+    0 0.4em 0.7em rgb(40 20 6 / 0.35),
+    0 0 0 0.03em rgb(120 90 50 / 0.2);
+}
+
+button.print:focus-visible {
+  box-shadow:
+    0 0 0 0.1em var(--color-gold-600),
+    0 0.4em 0.7em rgb(40 20 6 / 0.35);
+}
+
+.print__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #ddd2b8;
+  filter: sepia(0.16) saturate(0.92) contrast(0.97);
+  user-select: none;
+}
+
+/* Not yet developed: a dark, empty print. */
+.print--developing .print__image {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, #3e3227, #5d4c3b 60%, #4a3c2f);
+  font-family: var(--font-hand);
+  font-size: 0.5em;
+  color: rgb(255 238 210 / 0.6);
+}
+
+.photo-stack__more {
+  position: absolute;
+  bottom: 0.4em;
+  left: 11em;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-hand);
+  font-size: 0.68em;
+  white-space: nowrap;
+  color: var(--color-bronze-600);
+  cursor: pointer;
+}
+
+.diary-page--left .photo-stack__more {
+  right: 11em;
+  left: auto;
+}
+
+/* The "continues" note sits above the photographs when there are some. */
+.writing-area:has(> .photo-stack):has(> .writing[data-overflow='more'])::after {
+  bottom: 6.5em;
+}
+
+.photo-note {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 6.7em;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+  padding: 0.35em 0.5em;
+  border-left: 0.12em solid var(--color-ink-vintage-red);
+  background: rgb(246 235 207 / 0.96);
+  box-shadow: 0 0.1em 0.3em rgb(40 20 6 / 0.2);
+  font-family: var(--font-body);
+  font-size: 0.68em;
+  font-style: italic;
+  color: var(--color-ink-vintage-red);
+}
+
+.writing-area:not(:has(> .photo-stack)) .photo-note {
+  bottom: 0;
+}
+
+.photo-note__dismiss {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.photo-note__dismiss svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/* Dropping photographs onto a page. */
+.diary-page[data-dropping] .writing-area {
+  border-radius: 0.3em;
+  outline: 0.1em dashed rgb(143 109 51 / 0.65);
+  outline-offset: 0.2em;
+}
+
+/* ───────────────────────── The viewer ───────────────────────── */
+
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 2rem 4.5rem;
+  background: radial-gradient(ellipse at 50% 45%, rgb(30 18 10 / 0.72), rgb(8 4 2 / 0.9));
+}
+
+.photo-viewer__print {
+  position: relative;
+  margin: 0;
+  padding: 1rem 1rem 0.75rem;
+  border-radius: 0.15rem;
+  background-color: #f5eedb;
+  background-image: var(--photo-paper, none);
+  box-shadow:
+    0 1.5rem 3rem -1rem rgb(0 0 0 / 0.8),
+    0 0.2rem 0.5rem rgb(0 0 0 / 0.4),
+    inset 0 0 2rem rgb(160 120 60 / 0.12);
+}
+
+.photo-viewer__image {
+  display: block;
+  width: auto;
+  max-width: min(80vw, calc(100vw - 12rem), 1100px);
+  height: auto;
+  max-height: 68vh;
+  object-fit: contain;
+  background: #e5dbc3;
+  filter: sepia(0.06);
+  transition: filter 0.3s ease;
+}
+
+.photo-viewer__image--loading {
+  filter: sepia(0.2) blur(4px);
+}
+
+.photo-viewer__caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: 0.6rem;
+  font-family: var(--font-hand);
+  font-size: 1.05rem;
+  color: var(--color-ink-sepia);
+}
+
+.photo-viewer__count {
+  font-family: var(--font-body);
+  font-size: 0.85em;
+  font-style: italic;
+  color: var(--color-bronze-500);
+}
+
+.photo-viewer__note {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--color-bronze-600);
+}
+
+.photo-viewer__actions {
+  margin-top: 0.4rem;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  text-align: center;
+  color: var(--color-ink-sepia);
+}
+
+.photo-viewer__actions .slip__quiet-action {
+  display: inline;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.photo-viewer__confirm {
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.photo-viewer__danger {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-style: normal;
+  color: var(--color-ink-vintage-red);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.photo-viewer__close,
+.photo-viewer__nav {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ecd497, #b8924a 50%, #7a5a26 90%);
+  box-shadow:
+    inset 0 0.08rem 0.1rem rgb(255 240 200 / 0.6),
+    inset 0 -0.12rem 0.2rem rgb(60 35 10 / 0.5),
+    0 0.2rem 0.5rem rgb(0 0 0 / 0.5);
+  color: #3a2516;
+  cursor: pointer;
+}
+
+.photo-viewer__close {
+  position: absolute;
+  top: -0.9rem;
+  right: -0.9rem;
+  width: 2.2rem;
+  height: 2.2rem;
+}
+
+.photo-viewer__close svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.photo-viewer__nav {
+  position: fixed;
+  top: 50%;
+  width: 2.8rem;
+  height: 2.8rem;
+  translate: 0 -50%;
+}
+
+.photo-viewer__nav svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.photo-viewer__nav--prev {
+  left: 1rem;
+}
+
+.photo-viewer__nav--next {
+  right: 1rem;
+}
+
+.photo-viewer__close:focus-visible,
+.photo-viewer__nav:focus-visible {
+  outline: 0.15rem solid var(--color-gold-300);
+  outline-offset: 0.15rem;
+}
+
+/* ───────────────────────── Almanac: special days ───────────────────────── */
+
+.almanac__star {
+  position: absolute;
+  top: -0.12em;
+  right: -0.12em;
+  width: 0.82em;
+  height: 0.82em;
+  color: #b38a3e;
+  --star-stroke: #7d5b22;
+  filter: drop-shadow(0 0.03em 0.03em rgb(70 40 10 / 0.45));
+}
+
+.almanac__day[data-special] {
+  box-shadow: inset 0 0 0 0.07em rgb(179 138 62 / 0.6);
+}
+
+.almanac__day[data-special][data-selected] {
+  box-shadow: inset 0 0 0 0.09em #d9b76c;
+}
+
+.almanac__legend-star {
+  width: 0.95em;
+  height: 0.95em;
+  margin-left: 0.5em;
+  color: #b38a3e;
+  --star-stroke: #7d5b22;
+}

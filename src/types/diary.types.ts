@@ -27,9 +27,11 @@ export interface DiaryEntry {
   /** Validated against `Mood` on write. */
   mood: Mood | null;
   inkColor: InkColor;
-  /** Data URLs or Blob keys for attached photos (populated in a later milestone). */
+  /** Ids of the attached photographs (`photos` table), in the order they were added. */
   photos: string[];
   isSpecialMemory: boolean;
+  /** Optional short name for a special memory ("Grandmother's 90th"). Null when not special. */
+  specialTitle: string | null;
   /** ISO-8601 timestamps. */
   createdAt: string;
   updatedAt: string;
@@ -37,7 +39,7 @@ export interface DiaryEntry {
 
 /** Fields a caller may supply when writing an entry; the repository owns ids and timestamps. */
 export type DiaryEntryInput = Partial<
-  Pick<DiaryEntry, 'content' | 'mood' | 'inkColor' | 'photos' | 'isSpecialMemory'>
+  Pick<DiaryEntry, 'content' | 'mood' | 'inkColor' | 'photos' | 'isSpecialMemory' | 'specialTitle'>
 >;
 
 /** What the writer can change on a page. The autosaver always persists a whole draft. */
@@ -45,11 +47,37 @@ export interface EntryDraft {
   content: string;
   mood: Mood | null;
   inkColor: InkColor;
+  isSpecialMemory: boolean;
+  specialTitle: string;
 }
 
+/** Longest special-memory title, in characters. */
+export const SPECIAL_TITLE_MAX = 60;
+
 /**
- * A page with no words and no mood is not an entry: it is never stored, and an entry that is
- * erased back to blank is removed. (Ink alone does not make an entry.)
+ * A page with no words, no mood and no special mark is blank. A blank draft is never stored, and
+ * an entry erased back to blank is removed, unless photographs are attached to it (photos are
+ * not part of the draft; the repository checks them). Ink alone does not make an entry.
  */
-export const isBlankDraft = (draft: Pick<EntryDraft, 'content' | 'mood'>): boolean =>
-  draft.content.trim() === '' && draft.mood === null;
+export const isBlankDraft = (draft: Pick<EntryDraft, 'content' | 'mood' | 'isSpecialMemory'>): boolean =>
+  draft.content.trim() === '' && draft.mood === null && !draft.isSpecialMemory;
+
+/** A photograph attached to a date. The full image lives in `photoBlobs` under the same id. */
+export interface PhotoRecord {
+  id: string;
+  date: DiaryDate;
+  /** Small WebP/JPEG for the page; the full image is loaded only for the viewer. */
+  thumbnail: Blob;
+  /** MIME type of the stored full image. */
+  type: string;
+  width: number;
+  height: number;
+  /** Bytes of the stored full image. */
+  size: number;
+  createdAt: string;
+}
+
+export interface PhotoBlobRecord {
+  id: string;
+  blob: Blob;
+}

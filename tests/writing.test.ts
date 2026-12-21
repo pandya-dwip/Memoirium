@@ -23,6 +23,8 @@ const draft = (content: string, extra: Partial<EntryDraft> = {}): EntryDraft => 
   content,
   mood: null,
   inkColor: 'classic-black',
+  isSpecialMemory: false,
+  specialTitle: '',
   ...extra,
 });
 
@@ -120,7 +122,7 @@ describe('bookmark', () => {
   });
 });
 
-describe('schema v1 → v2 migration', () => {
+describe('schema v1 → current migration', () => {
   it('maps the M1 moods and inks to the M3 vocabulary without losing entries', async () => {
     const name = 'memoirium-migration-test';
     const v1 = new Dexie(name);
@@ -138,7 +140,7 @@ describe('schema v1 → v2 migration', () => {
 
     const v2 = new MemoiriumDatabase(name);
     await v2.open();
-    expect(v2.verno).toBe(2);
+    expect(v2.verno).toBe(3); // v1 → v2 → v3 in one open
     const entries = await v2.entries.orderBy('date').toArray();
     expect(entries.map((e) => [e.mood, e.inkColor])).toEqual([
       ['nostalgic', 'dark-brown'],

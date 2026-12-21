@@ -8,12 +8,13 @@ handwritten ink, a silk bookmark ribbon and the quiet sounds of a candlelit room
 You write one page per day for your thoughts, feelings and memories, and mark special memories to return to.
 
 > **Private by design.** MEMOIRIUM has **no backend, no accounts and no cloud sync**.
-> Every entry and setting is stored in your browser's IndexedDB on your own device, and nothing
-> is sent over the network. Your data leaves the device only when you export a backup yourself (M5).
+> Every entry, photograph and setting is stored in your browser's IndexedDB on your own device,
+> and nothing is sent over the network. Your data leaves the device only when you export a backup yourself (M5).
 
-**Current status:** M3 — Writing & Diary Management (complete). The diary opens where the ribbon
-was left. You write directly on its pages, one page per day, with a mood and an ink for each
-day. Everything saves as you write.
+**Current status:** M4 — Memories, Atmosphere & Personalization (complete). The diary opens where
+the ribbon was left. You write on its pages, one page per day, with a mood and an ink for each day,
+add photographs, mark special memories, and search everything you have written. The room follows
+the time of day, the book makes quiet sounds, and an optional PIN keeps it closed.
 
 ## Using the diary
 
@@ -23,16 +24,31 @@ day. Everything saves as you write.
 | Click anywhere on the ruled lines of a page | Write. The text is set in handwriting on the rules and saved a moment after you pause. |
 | Click the ink bottle in a page's corner | Choose the ink for that day: Classic Black, Royal Blue, Dark Brown or Vintage Red. New pages start with the last ink you chose. |
 | Click the wax-seal outline | Press a seal for the day's mood (12 moods), change it, or lift it. |
-| Click a page's date | The almanac opens. Choose any day up to today. Days with writing have a red dot; **Today** returns to today. |
+| Click a page's date | The almanac opens. Choose any day up to today. Days with writing have a red dot, special memories a small star; **Today** returns to today. |
 | Click a page's dog-eared bottom corner, or press **→** / **←** (when not writing) | A leaf turns two days forward or back. |
 | Press **Esc** while writing | Puts the pen down (leaves the page). Pressing **Esc** again closes the diary. |
 | Click the strap lying on the desk | The diary closes and the clasp fastens. |
+| Click the paper clip by the ink bottle, or drop image files on a page | Photographs (JPEG, PNG, WebP, GIF, AVIF; up to 12 a day) are tucked into the page as prints. Very large images are scaled down to 2560 px. Anything else gets a short note on the page saying why. |
+| Click a print | The photograph is held up to the light. **←** / **→** move between the day's photographs, **Esc** puts it back. *Remove photograph…* asks once more, then removes only the photograph. |
+| Click the star in the flourish under a page's date | The day becomes a **special memory**: a gilt frame, a star in the almanac, and an optional title. Click again to unmark. |
+| Click the brass magnifier (top left) | A search slip. Type words (all must appear, partial words match, any case) or a "phrase in quotes". Click a result to open that day. |
+| Click the preferences button (top left) | Choose the light (by the clock, or morning / afternoon / evening / night), turn book sounds, the pen and ambience (rain, wind, fireplace, night) on or off with their own volumes, and set, change or remove a PIN. |
 
 The footer shows the day of the year and a quiet *saving… / saved* note. If a save fails, the
 words stay on the page and the note becomes *not saved — try again*.
 
 Clicks and keys pressed while something is moving are ignored. With the system's "reduce
 motion" setting on, every movement completes instantly.
+
+Sounds start only after your first click or key press, at a modest volume, and pause while the
+tab is hidden. Book sounds are on by default; the pen and ambience are off until you choose them.
+
+> **About the PIN.** The PIN is an **app lock, not encryption**. It keeps MEMOIRIUM closed until the
+> PIN is entered, but your entries and photographs stay stored in this browser's IndexedDB as
+> plain data. Anyone with access to your device's browser profile and developer tools could read
+> them. Only a salted PBKDF2 hash of the PIN is stored, never the PIN. Setting, changing or removing
+> a PIN never changes your diary. After five wrong PINs, attempts pause for 30 seconds, then longer
+> (up to 15 minutes), even across reloads. A forgotten PIN cannot be recovered from the app.
 
 ---
 
@@ -88,7 +104,6 @@ memoirium/
 │   ├── assets/              Static media served at /assets (see public/assets/README.md)
 │   │   ├── textures/{wood,leather,parchment}/
 │   │   ├── fonts/
-│   │   ├── sounds/{sfx,ambient}/
 │   │   └── decorations/     clasp, ribbon, corners, magical effects
 │   └── favicon/
 ├── assets-src/textures/     Procedural SVG sources for the textures (`npm run textures`)
@@ -99,19 +114,26 @@ memoirium/
 │   │   ├── diary/           The book: cover, clasp, pages, ribbon, page flip, ornaments
 │   │   ├── editor/          Writing surface, mood seal, ink bottles, save note
 │   │   ├── navigation/      The almanac (date picker)
-│   │   ├── atmosphere/      Desk and lighting; audio controls arrive in M4
+│   │   ├── atmosphere/      Desk and lighting by time of day
+│   │   ├── memories/        Photographs (stack, viewer) and the special-memory mark
+│   │   ├── desk/            Desk tools: search slip, preferences slip
+│   │   ├── lock/            Lock screen and PIN field
 │   │   └── common/          Shared pieces (ErrorBoundary, PageSlip)
 │   ├── hooks/               Bridges between UI and services (see hooks/README.md)
 │   ├── services/
-│   │   ├── database/        Dexie database, repositories, errors, startup
+│   │   ├── database/        Dexie database, repositories (entries, photos, search, settings), errors, startup
 │   │   ├── diary/           Autosave scheduler (EntryAutosaver)
 │   │   ├── assets/          Asset manifest and URL helper
-│   │   ├── backup/          Export / import                                         (M5)
-│   │   └── audio/           Sound playback                                          (M4)
-│   ├── store/               Reserved for app-wide React context (not needed yet; see store/README.md)
+│   │   ├── photos/          Validating, orienting, scaling and thumbnailing images
+│   │   ├── search/          Query parsing, matching and excerpts
+│   │   ├── atmosphere/      Time-of-day periods and the clock that follows them
+│   │   ├── audio/           Synthesised book sounds and ambience (Web Audio)
+│   │   ├── lock/            PIN hashing, verification and throttling
+│   │   └── backup/          Export / import                                         (M5)
+│   ├── store/               App-wide React context: settings, sound
 │   ├── types/               Domain types: diary, mood, settings
 │   ├── utils/               Pure helpers: dates, validation, formatting
-│   ├── styles/              globals.css (tokens) · typography.css · atmosphere.css · diary.css · editor.css · animations.css
+│   ├── styles/              globals.css (tokens) · typography.css · atmosphere.css · diary.css · editor.css · memories.css · desk.css · animations.css
 │   └── main.tsx
 ├── tests/                   Vitest suites (run against a spec-compliant in-memory IndexedDB)
 ├── index.html · vite.config.ts · tsconfig.json · eslint.config.js
@@ -273,6 +295,60 @@ The ribbon is the reader's place, stored as the `lastVisitedDate` setting. It mo
 jump, or start writing on a page. When the diary opens, even after a browser restart, it opens at
 that spread, and the clasp only responds once the bookmark has been read.
 
+## Memories, atmosphere and personalization (M4)
+
+### Photographs
+
+A photograph is checked (type, size up to 30 MB, not empty) and decoded with
+`createImageBitmap` (EXIF orientation applied). A 360 px WebP thumbnail (JPEG fallback) is made
+on an `OffscreenCanvas` (or canvas). The original is kept unless its long edge is over 2560 px or
+it is over 6 MB; then it is re-encoded at 2560 px. GIFs are kept as they are. Images are stored as
+**`Blob`s in IndexedDB, never as base64**, in two tables: `photos` (metadata and the small
+thumbnail) and `photoBlobs` (the full image), so pages load thumbnails without reading full
+images. The entry's `photos` array holds the ids in order.
+
+Adding runs in one transaction over `entries`, `photos` and `photoBlobs`, creating the day's entry
+if needed. Removing deletes the photo and its blob and drops its id from the entry. **It never
+deletes the entry**, even if the entry has no words left. Writing and autosave never touch
+photographs. Thumbnails are shown through object URLs that are revoked when a page unloads; the
+viewer reads the full image only when opened and revokes its URL when it moves on or closes. A
+missing full image falls back to the thumbnail with a note.
+
+### Special memories
+
+`isSpecialMemory` and `specialTitle` are part of the page's draft and saved by autosave like the
+words. A special day gets a gilt frame and a star in its header flourish. The almanac marks it with
+a small star, separate from the red dot for written days.
+
+### Search
+
+`searchEntries()` scans saved entries (text only; photo tables are never read), newest first.
+Case and accents are ignored. Unquoted words must all appear and match inside longer words;
+"quoted text" must appear as written, with any spacing or line breaks between its words. Results
+show the date, the special title, and an excerpt with the matches highlighted. Search reads only
+**saved** content: the diary flushes pending autosaves before each search, so it reflects the
+latest edits. It never writes.
+
+### Time of day
+
+Morning 05:00–11:00, afternoon 11:00–17:00, evening 17:00–21:00, night 21:00–05:00, local time.
+`AtmosphereClock` sets one timer for the next boundary and rechecks when the tab becomes visible or
+focused (after sleep or a timezone change). The room's light layers cross-fade on opacity only.
+A manual choice is saved in `settings.atmosphere`. The pages are never darkened, so text contrast
+is the same at every hour.
+
+### Sound
+
+All sounds are synthesised with the Web Audio API (`services/audio/audio.service.ts`): no audio
+files, no libraries. See `src/services/audio/README.md` for buses, fades and voice handling.
+
+### PIN lock
+
+`services/lock/lock.service.ts`: PBKDF2-SHA-256, 600,000 iterations, a 16-byte random salt per PIN,
+constant-time comparison, wrong attempts counted in `settings.lockAttempts`. While locked, the
+diary loads no pages, holds no drafts, and the search is hidden. Fastening the clasp locks it again.
+This is an app lock, not encryption (see *About the PIN* above).
+
 ## Database architecture
 
 One IndexedDB database, **`memoirium`**, managed by Dexie (`src/services/database/db.ts`).
@@ -281,6 +357,8 @@ One IndexedDB database, **`memoirium`**, managed by Dexie (`src/services/databas
 | --- | --- | --- | --- |
 | `entries` | `id` (UUID) | **`&date` (unique)**, `mood`, `updatedAt` | One diary entry per calendar day |
 | `settings` | `key` | — | Key/value preferences, one row per setting |
+| `photos` | `id` (UUID) | `date`, `createdAt` | Photo metadata and the thumbnail `Blob` (M4) |
+| `photoBlobs` | `id` (same as the photo) | — | The full image `Blob` (M4) |
 
 ### Diary entries
 
@@ -292,8 +370,9 @@ interface DiaryEntry {
   mood: Mood | null;       // 'happy' | 'excited' | 'grateful' | 'peaceful' | 'sad' | 'angry' | 'confused'
                            // | 'nostalgic' | 'anxious' | 'hopeful' | 'loved' | 'tired'
   inkColor: InkColor;      // 'classic-black' | 'royal-blue' | 'dark-brown' | 'vintage-red'
-  photos: string[];
+  photos: string[];        // photo ids, in order (M4)
   isSpecialMemory: boolean;
+  specialTitle: string | null;   // optional title of a special memory, ≤ 60 characters (M4)
   createdAt: string;       // ISO-8601
   updatedAt: string;       // ISO-8601
 }
@@ -305,13 +384,18 @@ a second row for the same day, and the repository converts that into a `Duplicat
 `syncEntry()`, so it can never create a duplicate. An update keeps the entry's `id` and `createdAt`
 and refreshes `updatedAt`.
 
+An entry is kept while it has words, a mood, special status or photographs; `syncEntry` removes
+it only when all of these are gone.
+
 `isSpecialMemory` is not indexed because IndexedDB cannot index boolean values. Filtering
 special memories is done in memory, which is fast at diary scale.
 
 Repository API (`diary.repository.ts`): `getEntryByDate`, `getEntriesByDates` (a spread at once),
 `createEntry`, `updateEntry`, `saveEntry` (upsert), `syncEntry` (autosave: upsert, no-op if unchanged,
 delete if blank), `deleteEntry`, `listEntriesInRange`, `listEntryDates`, `listEntryDatesInRange`
-(index-only, for the almanac), `listAllEntries`, `countEntries`. All inputs are validated (`utils/validation.utils.ts`). Invalid dates such as
+(index-only), `listEntryMarksInRange` (written and special days, for the almanac), `listAllEntries`, `countEntries`.
+Photographs: `photo.repository.ts` (`addPhoto`, `removePhoto`, `listPhotosByDates`, `getPhotoImage`, `countPhotos`).
+Search: `search.repository.ts` (`searchEntries`). All inputs are validated (`utils/validation.utils.ts`). Invalid dates such as
 `2025-02-30` and unknown moods or inks raise a `ValidationError`.
 
 ### Settings
@@ -320,10 +404,15 @@ delete if blank), `deleteEntry`, `listEntriesInRange`, `listEntryDates`, `listEn
 interface AppSettings {
   lastVisitedDate: string | null;   // where the bookmark ribbon sits
   soundEffectsEnabled: boolean;
+  effectsVolume: number;            // 0–1
+  penSoundEnabled: boolean;
   ambientAudioEnabled: boolean;
-  volume: number;                   // 0–1
+  ambientSound: 'rain' | 'wind' | 'fireplace' | 'night';
+  ambientVolume: number;            // 0–1
   selectedInkColor: InkColor;
-  lock: { enabled; passphraseHash; salt; hint };   // only a salted hash is ever stored
+  atmosphere: 'auto' | 'morning' | 'afternoon' | 'evening' | 'night';
+  lock: { enabled; passphraseHash; salt; iterations; hint };   // only a salted PBKDF2 hash is stored
+  lockAttempts: { failures; lockedUntil };
   reducedMotion: boolean;
 }
 ```
@@ -342,6 +431,9 @@ edit an existing version.
   vocabulary (e.g. `reflective` → `nostalgic`, `iron-gall` → `classic-black`; see `LEGACY_MOOD_MAP`
   and `LEGACY_INK_MAP`), including the saved `selectedInkColor`. Unknown values become no mood and
   Classic Black, so no entry is lost.
+- **v3 (M4):** adds the `photos` and `photoBlobs` tables. The upgrade gives every entry
+  `specialTitle: null` (and an empty `photos` array if missing), and moves the old `volume`
+  setting to `effectsVolume`. Entries and settings are otherwise untouched.
 
 ## Local storage: what this means for you
 
@@ -359,10 +451,17 @@ edit an existing version.
 | **M1 — Foundation** ✅ | Tooling, folder structure, design tokens, typography architecture, Dexie database and repositories, tests, docs. |
 | **M2 — The Diary Object** ✅ | Wooden desk scene, closed leather diary, clasp, cover-opening animation, parchment page spread, bookmark ribbon. |
 | **M3 — Writing & Diary Management** ✅ | Writing on the page with autosave, a mood and an ink per day, date-based page turning, the almanac date picker, a persisted bookmark. |
-| **M4 — Atmosphere & Sound** | Candlelight and magical effects, book/clasp/page/pen sound effects, ambient audio and controls. |
-| **M5 — Memories, Backup & Polish** | Photos, special memories, search, export/import backups, optional app lock, persistent storage, accessibility and performance polish. |
+| **M4 — Memories, Atmosphere & Personalization** ✅ | Photographs, special memories, search, time-of-day atmosphere, synthesised book sounds and ambience, preferences, optional PIN lock. |
+| **M5 — Backup & Polish** | Export/import backups and their validation, backup reminders, persistent storage, cross-browser verification, regression testing and final polish. |
 
 ## Testing
+
+M4 adds suites for photographs (adding, several at once, reloading, removing one, never deleting
+the entry, unsupported and oversized files, dates), special memories, search (exact, partial, case,
+phrases, several matches, empty queries, after edits), the time-of-day periods and clock, the audio
+engine (with a fake `AudioContext`: autoplay, toggles, volumes, no overlapping voices, cleanup), and
+the PIN lock (hashing, verification, changing, removing, throttling across reopening, diary data
+untouched), plus the v1 → v3 migration.
 
 `npm test` runs the book state machine, date-based page turning, calendar and formatting tests,
 the autosave scheduler (debounce, ordering, failure and retry), and the database suites against

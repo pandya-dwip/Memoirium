@@ -34,7 +34,7 @@ describe('database initialization', () => {
   it('opens the IndexedDB database with the expected schema', async () => {
     const report = await initializeDatabase();
     expect(report.databaseName).toBe('memoirium');
-    expect(report.schemaVersion).toBe(2);
+    expect(report.schemaVersion).toBe(3);
     expect(report.entryCount).toBe(0);
     expect(report.settings).toEqual(DEFAULT_SETTINGS);
 
@@ -152,7 +152,7 @@ describe('settings repository', () => {
   });
 
   it('updates several settings at once, including nested lock config', async () => {
-    const lock = { enabled: true, passphraseHash: 'abc123', salt: 'f00d', hint: 'the old oak' };
+    const lock = { enabled: true, passphraseHash: 'abc123', salt: 'f00d', iterations: 1000, hint: 'the old oak' };
     const all = await updateSettings({ ambientAudioEnabled: true, selectedInkColor: 'dark-brown', lock });
     expect(all).toEqual({ ...DEFAULT_SETTINGS, ambientAudioEnabled: true, selectedInkColor: 'dark-brown', lock });
   });
@@ -167,8 +167,8 @@ describe('settings repository', () => {
   });
 
   it('resets to defaults', async () => {
-    await setSetting('volume', 0.1);
+    await setSetting('effectsVolume', 0.1);
     await resetSettings();
-    expect(await getSetting('volume')).toBe(DEFAULT_SETTINGS.volume);
+    expect(await getSetting('effectsVolume')).toBe(DEFAULT_SETTINGS.effectsVolume);
   });
 });
