@@ -1,0 +1,119 @@
+/*
+ * MEMOIRIUM — global styles and design tokens.
+ *
+ * Tokens declared in `@theme` become both CSS variables (var(--color-parchment-200))
+ * and Tailwind utilities (bg-parchment-200, text-ink-900, font-display, shadow-page ...).
+ * Change a colour here and it changes everywhere.
+ */
+@import 'tailwindcss';
+@import './typography.css';
+@import './diary.css';
+@import './animations.css';
+
+@theme static {
+  /* Reset Tailwind's default palette so only the vintage palette is available. */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Deep antique brown — the room, the desk in shadow. */
+  --color-umber-950: #140c07;
+  --color-umber-900: #1f140c;
+  --color-umber-800: #2a1a10;
+  --color-umber-700: #3a2516;
+
+  /* Dark leather brown — the diary cover. */
+  --color-leather-900: #2e1a10;
+  --color-leather-800: #4a2c1a;
+  --color-leather-700: #5e3a22;
+  --color-leather-600: #74492b;
+
+  /* Aged parchment — the pages. */
+  --color-parchment-50: #faf3e0;
+  --color-parchment-100: #f3e6c8;
+  --color-parchment-200: #e9d6ac;
+  --color-parchment-300: #dcc08b;
+  --color-parchment-400: #c9a66b;
+
+  /* Warm ivory — highlights and light text on dark surfaces. */
+  --color-ivory-50: #fffaf0;
+  --color-ivory-100: #f8efdc;
+
+  /* Antique gold — clasp, gilt edges, titles. */
+  --color-gold-300: #e3c88a;
+  --color-gold-400: #d4b06a;
+  --color-gold-500: #b8924a;
+  --color-gold-600: #8f6d33;
+
+  /* Muted bronze — secondary metalwork, dividers. */
+  --color-bronze-400: #a57a52;
+  --color-bronze-500: #8a6240;
+  --color-bronze-600: #6b4a2f;
+
+  /* Ink — writing colours (names match InkColor in diary.types.ts). */
+  --color-ink-900: #1c1712;
+  --color-ink-iron-gall: #2a2320;
+  --color-ink-sepia: #5b3a1e;
+  --color-ink-midnight-blue: #1f2a44;
+  --color-ink-oxblood: #5c1a1b;
+  --color-ink-forest: #24382a;
+
+  /* Bookmark ribbon. */
+  --color-ribbon-600: #7a1f24;
+  --color-ribbon-700: #5e171b;
+
+  /* Candlelight — warm glows, never a light source colour on its own. */
+  --color-candle-100: #fff1c9;
+  --color-candle-300: #ffd98a;
+  --color-candle-500: #f0a94a;
+  --color-candle-700: #b8621f;
+
+  /* Shadows tuned for warm light falling on paper and leather. */
+  --shadow-page: 0 1px 2px rgb(31 20 12 / 0.25), 0 8px 24px -6px rgb(31 20 12 / 0.45);
+  --shadow-book: 0 24px 48px -12px rgb(10 6 3 / 0.75), 0 6px 12px rgb(10 6 3 / 0.5);
+  --shadow-candle: 0 0 40px 8px rgb(240 169 74 / 0.18);
+
+  --radius-page: 2px;
+  --radius-cover: 6px;
+
+  /* Motion tokens (consumed by animations.css and Framer Motion transitions). */
+  --ease-page: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --ease-cover: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    background-color: var(--color-umber-950);
+    color: var(--color-ivory-100);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    /* Candlelit room until the desk scene exists. */
+    background:
+      radial-gradient(ellipse at 50% 35%, rgb(240 169 74 / 0.10), transparent 60%),
+      var(--color-umber-950);
+  }
+
+  ::selection {
+    background-color: rgb(212 176 106 / 0.35);
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold-400);
+    outline-offset: 3px;
+  }
+}

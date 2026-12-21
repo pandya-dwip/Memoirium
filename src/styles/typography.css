@@ -1,0 +1,66 @@
+/*
+ * MEMOIRIUM — typography.
+ *
+ * Three roles, each with ONE stable family name used everywhere else:
+ *   "Memoirium Display"  ancient decorative serif   → headings, dates      (font-display)
+ *   "Memoirium Hand"     elegant handwriting        → diary writing        (font-hand)
+ *   "Memoirium Body"     readable serif             → secondary text       (font-body)
+ *
+ * Components never name a real font. To swap a font, change only its @font-face `src` below:
+ *
+ *   1. Put the licensed .woff2 in /public/assets/fonts/  (e.g. display-regular.woff2)
+ *   2. Replace the src with:  src: url('/assets/fonts/display-regular.woff2') format('woff2');
+ *   3. Optionally add a <link rel="preload" as="font" crossorigin> in index.html.
+ *
+ * Until real fonts are chosen (M2), each role resolves to locally installed fonts, so the app
+ * downloads nothing and issues no 404s.
+ */
+
+@font-face {
+  font-family: 'Memoirium Display';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: local('Palatino Linotype'), local('Book Antiqua'), local('Palatino'), local('Georgia');
+}
+
+@font-face {
+  font-family: 'Memoirium Hand';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Segoe Script'), local('Bradley Hand'), local('Lucida Handwriting'), local('Snell Roundhand');
+}
+
+@font-face {
+  font-family: 'Memoirium Body';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: local('Iowan Old Style'), local('Palatino Linotype'), local('Georgia');
+}
+
+@theme static {
+  --font-display: 'Memoirium Display', 'Palatino Linotype', Georgia, serif;
+  --font-hand: 'Memoirium Hand', 'Segoe Script', cursive;
+  --font-body: 'Memoirium Body', Georgia, 'Times New Roman', serif;
+
+  /* Diary writing reads best slightly large with generous leading. */
+  --text-hand: 1.375rem;
+  --text-hand--line-height: 2rem;
+}
+
+@layer components {
+  .text-display-title {
+    font-family: var(--font-display);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-variant-ligatures: discretionary-ligatures;
+  }
+
+  .text-handwritten {
+    font-family: var(--font-hand);
+    font-size: var(--text-hand);
+    line-height: var(--text-hand--line-height);
+  }
+}

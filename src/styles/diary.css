@@ -1,0 +1,99 @@
+/*
+ * MEMOIRIUM — diary-specific styles.
+ *
+ * M1 defines only the structural primitives the book will be built from in M2:
+ * a 3D stage, preserved-3D book, hinge-anchored leaves and a page-shadow layer.
+ * Nothing here animates; the transforms are driven later by Framer Motion via CSS variables.
+ */
+
+:root {
+  /* Book geometry. A page is ~A5 proportion; the spread is two pages wide. */
+  --book-page-width: min(42vw, 30rem);
+  --book-page-height: calc(var(--book-page-width) * 1.414);
+  --book-spine-width: 1.5rem;
+  --book-cover-overhang: 0.6rem;
+
+  /* 3D stage. Larger perspective = flatter look. */
+  --book-perspective: 2400px;
+
+  /* Ruled lines on the page, aligned with the handwriting line height. */
+  --page-line-gap: var(--text-hand--line-height, 2rem);
+  --page-line-color: rgb(91 58 30 / 0.18);
+  --page-margin-color: rgb(122 31 36 / 0.22);
+
+  /* Animated by later milestones: 0 = closed/flat, 1 = fully turned/open. */
+  --cover-open: 0;
+  --leaf-turn: 0;
+}
+
+@layer components {
+  /* The perspective container the whole book sits in. */
+  .book-stage {
+    perspective: var(--book-perspective);
+    perspective-origin: 50% 40%;
+  }
+
+  /* Anything whose children are positioned in 3D. */
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+
+  .backface-hidden {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  /* A leaf (cover or page) hinges on its left edge, at the spine. */
+  .book-leaf {
+    position: absolute;
+    inset: 0;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  /* Parchment surface. Texture image is layered in M2 via --page-texture. */
+  .parchment {
+    background-color: var(--color-parchment-100);
+    background-image:
+      var(--page-texture, none),
+      radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(143 109 51 / 0.18) 100%);
+    background-size: cover;
+    color: var(--color-ink-iron-gall);
+    border-radius: var(--radius-page);
+  }
+
+  /* Ruled lines (PageLines component will toggle this class). */
+  .page-ruled {
+    background-image:
+      linear-gradient(to right, transparent 3.25rem, var(--page-margin-color) 3.25rem, var(--page-margin-color) calc(3.25rem + 1px), transparent calc(3.25rem + 1px)),
+      repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--page-line-gap) - 1px), var(--page-line-color) calc(var(--page-line-gap) - 1px), var(--page-line-color) var(--page-line-gap));
+  }
+
+  /*
+   * Shadow overlay for a page: darkens toward the gutter.
+   * --leaf-turn (0..1) will deepen the shadow while a page is mid-turn.
+   */
+  .page-shadow {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to right,
+      rgb(31 20 12 / calc(0.28 + var(--leaf-turn) * 0.3)) 0%,
+      rgb(31 20 12 / 0.06) 8%,
+      transparent 22%
+    );
+  }
+
+  /* Leather surface for the cover. Texture image is layered in M2 via --cover-texture. */
+  .leather {
+    background-color: var(--color-leather-800);
+    background-image:
+      var(--cover-texture, none),
+      radial-gradient(ellipse at 40% 30%, rgb(255 241 201 / 0.06), transparent 60%);
+    background-size: cover;
+    border-radius: var(--radius-cover);
+    box-shadow: var(--shadow-book);
+  }
+}
