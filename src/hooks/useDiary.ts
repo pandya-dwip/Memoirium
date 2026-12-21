@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { asBlob } from '@/services/database/images';
 import { APP_CONFIG, DEFAULT_SETTINGS } from '@/app/app.config';
 import { getEntriesByDates, syncEntry } from '@/services/database/diary.repository';
 import { addPhoto, listPhotosByDates, removePhoto as deletePhoto } from '@/services/database/photo.repository';
@@ -96,7 +97,8 @@ export function useDiary(): DiaryStore {
   const photoOf = useCallback((record: PhotoRecord): PagePhoto => {
     let thumbUrl = thumbUrls.current.get(record.id);
     if (!thumbUrl) {
-      thumbUrl = URL.createObjectURL(record.thumbnail);
+      // A thumbnail that cannot be read shows as an empty print rather than breaking the page.
+      thumbUrl = URL.createObjectURL(asBlob(record.thumbnail) ?? new Blob([], { type: 'image/webp' }));
       thumbUrls.current.set(record.id, thumbUrl);
     }
     return { id: record.id, thumbUrl, width: record.width, height: record.height };

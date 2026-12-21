@@ -3,8 +3,8 @@ import type { AppSettings } from '@/types/settings.types';
 /** Static, build-time configuration. User-changeable values live in the settings table. */
 export const APP_CONFIG = {
   name: 'Memoirium',
-  version: '0.1.0',
-  milestone: 'M4 — Memories, Atmosphere & Personalization',
+  version: '1.0.0',
+  milestone: 'M5 — Data Management, Testing & Final Production Polish',
   database: {
     name: 'memoirium',
   },
@@ -28,6 +28,19 @@ export const APP_CONFIG = {
     baseLockoutMs: 30_000,
     maxLockoutMs: 15 * 60_000,
   },
+  backup: {
+    /**
+     * Largest backup file accepted for restoring. A backup is read as one string, and browsers
+     * cap strings at roughly 512 MiB (V8) to 1 GiB, so larger files could not be read anyway.
+     */
+    maxFileBytes: 500 * 1024 * 1024,
+    maxEntries: 200_000,
+    maxPhotos: 50_000,
+    /** Longest text accepted for one day's writing (about 300 printed pages). */
+    maxContentChars: 1_000_000,
+    /** Days of quiet after a reminder is dismissed. */
+    snoozeDays: 7,
+  },
 } as const;
 
 /** Values used for any setting the user has never changed. */
@@ -50,4 +63,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   lockAttempts: { failures: 0, lockedUntil: null },
   reducedMotion: false,
+  backupReminder: 'monthly',
+  lastBackupAt: null,
+  backupReminderSnoozedUntil: null,
 };

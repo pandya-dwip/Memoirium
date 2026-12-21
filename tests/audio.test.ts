@@ -214,13 +214,19 @@ describe('AudioEngine', () => {
     expect(FakeSource.started).toBe(started);
   });
 
-  it('survives a browser without Web Audio', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const engine = new AudioEngine(prefs(), () => {
-      throw new Error('no audio');
+  it('survives a browser without Web Audio, quietly and without retrying', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn');
+    const create = vi.fn(() => {
+      throw new ReferenceError("Can't find variable: AudioContext");
     });
+    const engine = new AudioEngine(prefs(), create);
+    expect(() => engine.unlock()).not.toThrow();
     expect(() => engine.unlock()).not.toThrow();
     expect(() => engine.play('pageTurn')).not.toThrow();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+    info.mockRestore();
     warn.mockRestore();
   });
 

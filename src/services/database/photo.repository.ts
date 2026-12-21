@@ -5,6 +5,7 @@ import { assertDiaryDate, ValidationError } from '@/utils/validation.utils';
 import { PhotoError, type ProcessedPhoto } from '@/services/photos/photo.service';
 import { db } from './db';
 import { buildEntry } from './diary.repository';
+import { asBlob, toStorable } from './images';
 
 /**
  * Photographs attached to diary dates.
@@ -22,10 +23,12 @@ export async function addPhoto(date: DiaryDate, photo: ProcessedPhoto, inkColor:
   if (!(photo.full instanceof Blob) || !(photo.thumbnail instanceof Blob)) {
     throw new ValidationError('A photograph needs an image and a thumbnail.');
   }
+  // Converted before the transaction (where the browser cannot store Blobs, this reads the bytes).
+  const [thumbnail, full] = await Promise.all([toStorable(photo.thumbnail), toStorable(photo.full)]);
   const record: PhotoRecord = {
     id: crypto.randomUUID(),
     date,
-    thumbnail: photo.thumbnail,
+    thumbnail,
     type: photo.full.type,
     width: photo.width,
     height: photo.height,
@@ -39,7 +42,7 @@ export async function addPhoto(date: DiaryDate, photo: ProcessedPhoto, inkColor:
       throw new PhotoError('limit', `A day can hold ${APP_CONFIG.photos.maxPerDate} photographs.`);
     }
     await db.photos.add(record);
-    await db.photoBlobs.add({ id: record.id, blob: photo.full });
+    await db.photoBlobs.add({ id: record.id, blob: full });
     await db.entries.put({ ...entry, photos: [...entry.photos, record.id], updatedAt: nowIso() });
   });
   return record;
@@ -76,8 +79,7 @@ export async function listPhotosByDates(dates: readonly DiaryDate[]): Promise<Ma
 
 /** The full image, or undefined if it is missing (the viewer then falls back to the thumbnail). */
 export async function getPhotoImage(id: string): Promise<Blob | undefined> {
-  const row = await db.photoBlobs.get(id);
-  return row?.blob instanceof Blob ? row.blob : undefined;
+  return asBlob((await db.photoBlobs.get(id))?.blob);
 }
 
 export async function countPhotos(date: DiaryDate): Promise<number> {

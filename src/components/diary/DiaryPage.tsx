@@ -104,8 +104,8 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
 
   const headingText = (
     <>
-      <span className="diary-page__weekday">{weekday}</span>
-      <span className="diary-page__date">{dayOfMonth}</span>
+      <span className="diary-page__weekday">{weekday}</span>{' '}
+      <span className="diary-page__date">{dayOfMonth}</span>{' '}
       <span className="diary-page__year">{year}</span>
     </>
   );
@@ -127,11 +127,11 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
               className="diary-page__date-button"
               aria-haspopup="dialog"
               aria-expanded={slip === 'date'}
-              aria-label={`${formatDiaryHeading(date)}. Choose another day`}
               title="Choose another day"
               onClick={() => setSlip(slip === 'date' ? null : 'date')}
             >
               {headingText}
+              <span className="sr-only">. Choose another day</span>
             </button>
           ) : (
             headingText

@@ -487,3 +487,242 @@
 .lock-plate__actions .slip__quiet-action {
   margin: 0;
 }
+
+/* ───────────────────────── Archive (M5) ───────────────────────── */
+
+.desk-tool__disc {
+  position: relative;
+}
+
+/* A small red wax dot on the archive when a backup is due. */
+.desk-tool__badge {
+  position: absolute;
+  top: -0.05em;
+  right: -0.05em;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #b8453c, var(--color-ribbon-600) 60%, var(--color-ribbon-700));
+  box-shadow: 0 0.06em 0.12em rgb(0 0 0 / 0.5);
+}
+
+.archive__status {
+  font-family: var(--font-hand);
+  font-size: 0.9em;
+  line-height: 1.45;
+  color: var(--color-ink-classic-black);
+}
+
+.archive__due {
+  color: var(--color-ink-vintage-red);
+}
+
+.archive__actions {
+  justify-content: flex-start;
+}
+
+/* The reminder: a note tucked under the tools. */
+.backup-note {
+  position: absolute;
+  top: 4.9em;
+  left: 0;
+  width: 17em;
+  padding: 0.6em 0.8em 0.55em;
+  border: 0.05em solid rgb(107 74 47 / 0.28);
+  border-radius: 0.2em;
+  background: linear-gradient(170deg, #fbf2da, #efdfba);
+  box-shadow: 0 0.5em 1em -0.35em rgb(40 20 6 / 0.55);
+  transform: rotate(-1.2deg);
+  font-family: var(--font-hand);
+  font-size: 0.85em;
+  line-height: 1.4;
+  color: var(--color-ink-classic-black);
+}
+
+.backup-note__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1em;
+  margin-top: 0.3em;
+  font-family: var(--font-body);
+}
+
+.backup-note__actions .slip__quiet-action {
+  margin: 0;
+  font-size: 0.85em;
+}
+
+/* The restore sheet: a document laid on the desk for inspection. No motion. */
+.restore-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 45%, rgb(30 18 10 / 0.7), rgb(8 4 2 / 0.88));
+  font-size: clamp(14px, 0.5vw + 9px, 17px);
+}
+
+.restore-sheet {
+  width: min(34em, 100%);
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  padding: 1.4em 1.6em 1.2em;
+  border: 0.05em solid rgb(107 74 47 / 0.3);
+  border-radius: 0.2em;
+  background: linear-gradient(170deg, #fbf3dd, #f1e2bf 60%, #ead6ab);
+  box-shadow:
+    0 1.5em 3em -1em rgb(0 0 0 / 0.8),
+    inset 0 0 2.5em rgb(160 120 60 / 0.14);
+  font-family: var(--font-body);
+  color: var(--color-ink-sepia);
+  scrollbar-width: thin;
+}
+
+.restore-sheet__title {
+  margin: 0 0 0.7em;
+  font-family: var(--font-display);
+  font-size: 1.25em;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--color-ink-classic-black);
+}
+
+.restore-sheet__title:focus-visible {
+  outline: 0.08em dashed var(--color-bronze-500);
+  outline-offset: 0.2em;
+}
+
+.restore-sheet__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25em 1em;
+  margin: 0;
+  padding: 0.6em 0.8em;
+  border: 0.05em dashed rgb(107 74 47 / 0.35);
+  font-size: 0.85em;
+}
+
+.restore-sheet__facts dt {
+  font-style: italic;
+  color: var(--color-bronze-600);
+}
+
+.restore-sheet__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-hand);
+  color: var(--color-ink-classic-black);
+}
+
+.restore-sheet__checked,
+.restore-sheet__now {
+  margin: 0.6em 0 0;
+  font-size: 0.82em;
+}
+
+.restore-sheet__checked {
+  font-style: italic;
+  color: var(--color-bronze-600);
+}
+
+.restore-sheet__modes,
+.restore-sheet__policy {
+  margin: 0.8em 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.restore-option {
+  display: flex;
+  gap: 0.6em;
+  align-items: flex-start;
+  margin: 0.45em 0;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.restore-option input,
+.restore-confirm input {
+  flex: none;
+  margin-top: 0.25em;
+  accent-color: var(--color-ink-sepia);
+}
+
+.restore-option input:focus-visible,
+.restore-confirm input:focus-visible {
+  outline: 0.12em dashed var(--color-bronze-500);
+  outline-offset: 0.12em;
+}
+
+.restore-option strong {
+  display: block;
+  font-weight: 600;
+  color: var(--color-ink-classic-black);
+}
+
+.restore-option__text {
+  display: block;
+  font-size: 0.92em;
+  line-height: 1.4;
+}
+
+.restore-sheet__warning {
+  margin-top: 0.8em;
+  padding: 0.6em 0.8em;
+  border-left: 0.2em solid var(--color-ink-vintage-red);
+  background: rgb(125 38 34 / 0.07);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+.restore-sheet__warning p + p,
+.restore-sheet__warning .restore-confirm {
+  margin-top: 0.5em;
+}
+
+.restore-sheet__warning strong {
+  color: var(--color-ink-vintage-red);
+}
+
+.restore-sheet__warning .slip__quiet-action {
+  display: inline;
+  margin: 0;
+  font-size: 1em;
+}
+
+.restore-confirm {
+  display: flex;
+  gap: 0.6em;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.restore-sheet__report p {
+  margin: 0.3em 0;
+  font-family: var(--font-hand);
+  font-size: 1em;
+  color: var(--color-ink-classic-black);
+}
+
+.restore-sheet__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.2em;
+  margin-top: 1em;
+}
+
+.restore-sheet__inline {
+  display: inline;
+  margin: 0;
+  font-size: 1em;
+  color: inherit;
+}
+
+.restore-sheet__actions .slip__quiet-action {
+  margin: 0;
+}

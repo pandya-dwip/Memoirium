@@ -62,12 +62,21 @@ export const SPECIAL_TITLE_MAX = 60;
 export const isBlankDraft = (draft: Pick<EntryDraft, 'content' | 'mood' | 'isSpecialMemory'>): boolean =>
   draft.content.trim() === '' && draft.mood === null && !draft.isSpecialMemory;
 
+/** An image's bytes and MIME type, stored where the browser cannot store Blobs in IndexedDB. */
+export interface StoredBytes {
+  bytes: ArrayBuffer;
+  type: string;
+}
+
+/** An image as stored: a Blob, or its bytes (see services/database/images.ts). */
+export type StoredImage = Blob | StoredBytes;
+
 /** A photograph attached to a date. The full image lives in `photoBlobs` under the same id. */
 export interface PhotoRecord {
   id: string;
   date: DiaryDate;
   /** Small WebP/JPEG for the page; the full image is loaded only for the viewer. */
-  thumbnail: Blob;
+  thumbnail: StoredImage;
   /** MIME type of the stored full image. */
   type: string;
   width: number;
@@ -79,5 +88,5 @@ export interface PhotoRecord {
 
 export interface PhotoBlobRecord {
   id: string;
-  blob: Blob;
+  blob: StoredImage;
 }

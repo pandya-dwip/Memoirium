@@ -35,9 +35,21 @@ export function PageSlip({ label, className, anchorRef, onClose, children }: Pag
       if (slip?.contains(target) || anchor?.contains(target)) return;
       onCloseRef.current();
     };
+    // If focus has fallen out of the slip to the page itself (an element inside it disappeared),
+    // Escape still belongs to the slip, not to the diary behind it.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseRef.current();
+    };
     document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       // The slip is gone by now, so focus that was inside it has fallen to <body>: hand it back to
       // the opener. If the reader clicked into something else (e.g. the page), leave it there.
       const active = document.activeElement;

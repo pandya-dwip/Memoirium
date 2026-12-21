@@ -115,7 +115,9 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
     else if (phase === 'opening') play('coverOpen');
     else if (phase === 'closing') play('coverClose');
     else if (phase === 'locking') play('claspLock');
-    else if (phase === 'closed' && before === 'locking') onFastened?.();
+    // With reduced motion the closing stages can pass within one render, so any arrival at
+    // `closed` counts as fastened (it is the only way back to closed).
+    else if (phase === 'closed') onFastened?.();
   }, [phase, play, onFastened]);
 
   const turningKey = turning ? `${turning.from}-${turning.to}` : null;

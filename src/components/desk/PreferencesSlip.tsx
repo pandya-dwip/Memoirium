@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { PageSlip } from '@/components/common/PageSlip';
 import { PinField } from '@/components/lock/PinField';
 import { formatWait } from '@/utils/formatting.utils';
@@ -159,6 +159,15 @@ function LockSettings({ onLockEnabled }: { onLockEnabled: () => void }) {
   const [hint, setHint] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const actions = useRef<HTMLDivElement>(null);
+
+  // When a form closes, the field that had focus is gone: give focus to the next action instead
+  // of letting it fall to the page (where Escape would close the diary rather than this slip).
+  useEffect(() => {
+    if (form !== null) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) actions.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [form]);
   const enabled = settings.lock.enabled;
 
   const reset = (to: LockForm) => {
@@ -216,7 +225,7 @@ function LockSettings({ onLockEnabled }: { onLockEnabled: () => void }) {
         {enabled ? 'The diary asks for your PIN each time it is opened.' : 'Anyone at this computer can open the diary.'}
       </p>
       {form === null ? (
-        <div className="lock-settings__actions">
+        <div ref={actions} className="lock-settings__actions">
           {enabled ? (
             <>
               <button type="button" className="brass-button" onClick={() => reset('change')}>

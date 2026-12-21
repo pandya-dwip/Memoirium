@@ -1,7 +1,7 @@
 {
   "name": "memoirium",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A local-first, enchanted leather-bound digital diary.",
   "type": "module",
   "engines": {

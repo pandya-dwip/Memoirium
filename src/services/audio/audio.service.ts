@@ -68,8 +68,13 @@ export function makeSeamless(data: Float32Array, fade: number): Float32Array {
   return out;
 }
 
+/** For AudioContext promises that may reject only because the page is going away. */
+const ignore = () => {};
+
 export class AudioEngine {
   private ctx: AudioContext | null = null;
+  /** Set when the browser cannot create an AudioContext; the diary is then silent. */
+  private unavailable = false;
   private effectsBus: GainNode | null = null;
   private ambientBus: GainNode | null = null;
   private readonly voices = new Map<EffectName, Voice>();
@@ -93,12 +98,14 @@ export class AudioEngine {
 
   /** Call from a user gesture (click, key). Creates and resumes the context; starts ambience if on. */
   unlock(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.unavailable) return;
     if (!this.ctx) {
       try {
         this.ctx = this.createContext();
       } catch (error) {
-        console.warn('[memoirium] Audio is not available', error);
+        // No Web Audio in this browser: stay silent for good, without retrying on every gesture.
+        this.unavailable = true;
+        if (import.meta.env.DEV) console.info('[memoirium] Audio is not available', error);
         return;
       }
       this.effectsBus = this.ctx.createGain();
@@ -108,7 +115,7 @@ export class AudioEngine {
       this.effectsBus.connect(this.ctx.destination);
       this.ambientBus.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended' && !this.hidden) void this.ctx.resume();
+    if (this.ctx.state === 'suspended' && !this.hidden) this.ctx.resume().catch(ignore);
     this.syncAmbient();
   }
 
@@ -125,8 +132,9 @@ export class AudioEngine {
   setHidden(hidden: boolean): void {
     this.hidden = hidden;
     if (!this.ctx || this.ctx.state === 'closed') return;
-    if (hidden) void this.ctx.suspend();
-    else void this.ctx.resume();
+    // These can reject when the page is being left (Firefox: "Navigated away from page"); harmless.
+    if (hidden) this.ctx.suspend().catch(ignore);
+    else this.ctx.resume().catch(ignore);
   }
 
   play(name: EffectName): void {
@@ -150,7 +158,7 @@ export class AudioEngine {
     this.ambient?.stop(0);
     this.ambient = null;
     this.buffers.clear();
-    if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close();
+    if (this.ctx && this.ctx.state !== 'closed') this.ctx.close().catch(ignore);
     this.ctx = null;
   }
 

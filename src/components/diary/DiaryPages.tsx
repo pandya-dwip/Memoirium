@@ -51,6 +51,21 @@ export const DiaryPages = memo(function DiaryPages({
       <div className="book-spine" aria-hidden />
       <motion.div className="book-block-edge" style={{ opacity: closedEdgeOpacity }} aria-hidden />
 
+      {/* The left page comes first in the document, so keyboard and screen-reader order follow the
+          reading order; which page lies on top is set by z-index, not by order. */}
+      <div className={`page-block page-block--left${showLeftPage ? '' : ' page-block--hidden'}`} aria-hidden={!showLeftPage}>
+        <DiaryPage date={leftDate} page={leftPage} actions={showLeftPage ? actions : undefined} side="left">
+          {canTurnPrev && (
+            <button
+              type="button"
+              className="turn-corner turn-corner--prev"
+              aria-label="Turn to the previous page"
+              title="Turn back a page"
+              onClick={() => onTurn('prev')}
+            />
+          )}
+        </DiaryPage>
+      </div>
       <div className="page-block page-block--right">
         <DiaryPage date={rightDate} page={rightPage} actions={actions} side="right">
           {canTurnNext && (
@@ -66,19 +81,6 @@ export const DiaryPages = memo(function DiaryPages({
       </div>
       <motion.div className="cover-cast-shadow" style={{ opacity: castShadowOpacity }} aria-hidden />
 
-      <div className={`page-block page-block--left${showLeftPage ? '' : ' page-block--hidden'}`} aria-hidden={!showLeftPage}>
-        <DiaryPage date={leftDate} page={leftPage} actions={showLeftPage ? actions : undefined} side="left">
-          {canTurnPrev && (
-            <button
-              type="button"
-              className="turn-corner turn-corner--prev"
-              aria-label="Turn to the previous page"
-              title="Turn back a page"
-              onClick={() => onTurn('prev')}
-            />
-          )}
-        </DiaryPage>
-      </div>
       <motion.div className="book-gutter" style={{ opacity: gutterOpacity }} aria-hidden />
     </>
   );
