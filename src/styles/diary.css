@@ -1,99 +1,932 @@
 /*
- * MEMOIRIUM — diary-specific styles.
+ * MEMOIRIUM — the physical diary.
  *
- * M1 defines only the structural primitives the book will be built from in M2:
- * a 3D stage, preserved-3D book, hinge-anchored leaves and a page-shadow layer.
- * Nothing here animates; the transforms are driven later by Framer Motion via CSS variables.
+ * GEOMETRY
+ * Everything is sized from one unit, --u, derived from the viewport so the whole open book
+ * (66 units wide including the clasp strap lying on the desk, 41.5 tall including the ribbon
+ * tail) always fits without cropping.
+ * Inside the book, 1em = --u, so typography and ornaments scale with the object.
+ *
+ * LAYERING
+ * The book container has `perspective` but is NOT preserve-3d: 3D children (cover, page leaf,
+ * clasp) are projected and then painted in normal z-index order. This avoids z-fighting and
+ * clipping against the desk, and keeps stacking fully predictable:
+ *
+ *   0 desk shadows · 1 back board · 2 spine · 3 closed text-block edge · 4 right pages
+ *   5 cover's cast shadow · 6 cover · 7 left pages · 8 ribbon · 9 leaf shadows · 10 turning leaf
+ *   11 clasp
  */
 
-:root {
-  /* Book geometry. A page is ~A5 proportion; the spread is two pages wide. */
-  --book-page-width: min(42vw, 30rem);
-  --book-page-height: calc(var(--book-page-width) * 1.414);
-  --book-spine-width: 1.5rem;
-  --book-cover-overhang: 0.6rem;
+/* ───────────────────────── Scene & geometry ───────────────────────── */
 
-  /* 3D stage. Larger perspective = flatter look. */
-  --book-perspective: 2400px;
+.diary-scene {
+  --u: clamp(6px, min(calc((100vw - 2rem) / 66), calc((100dvh - 2rem) / 41.5)), 26px);
+  --page-w: calc(24 * var(--u));
+  --page-h: calc(33 * var(--u));
+  --board-pad: calc(0.7 * var(--u));
+  --board-w: calc(var(--page-w) + var(--board-pad));
+  --board-h: calc(var(--page-h) + 2 * var(--board-pad));
+  --ribbon-tail: calc(3.4 * var(--u));
 
-  /* Ruled lines on the page, aligned with the handwriting line height. */
-  --page-line-gap: var(--text-hand--line-height, 2rem);
-  --page-line-color: rgb(91 58 30 / 0.18);
-  --page-margin-color: rgb(122 31 36 / 0.22);
-
-  /* Animated by later milestones: 0 = closed/flat, 1 = fully turned/open. */
-  --cover-open: 0;
-  --leaf-turn: 0;
+  position: relative;
+  font-size: var(--u);
+  width: calc(2 * var(--board-w));
+  height: calc(var(--board-h) + var(--ribbon-tail));
 }
 
-@layer components {
-  /* The perspective container the whole book sits in. */
-  .book-stage {
-    perspective: var(--book-perspective);
-    perspective-origin: 50% 40%;
-  }
+.diary-book {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--board-h);
+  perspective: calc(150 * var(--u));
+  perspective-origin: 50% 45%;
+}
 
-  /* Anything whose children are positioned in 3D. */
-  .preserve-3d {
-    transform-style: preserve-3d;
-  }
+.diary-book > * {
+  position: absolute;
+}
 
-  .backface-hidden {
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-  }
+/* ───────────────────────── Shared surfaces ───────────────────────── */
 
-  /* A leaf (cover or page) hinges on its left edge, at the spine. */
-  .book-leaf {
-    position: absolute;
-    inset: 0;
-    transform-origin: left center;
-    transform-style: preserve-3d;
-    will-change: transform;
-  }
+.leather {
+  background-color: var(--color-leather-800);
+  background-image:
+    radial-gradient(ellipse at 28% 22%, rgb(255 225 170 / 0.08), transparent 55%),
+    radial-gradient(ellipse at 75% 85%, rgb(10 5 2 / 0.28), transparent 60%),
+    var(--tex-leather, none);
+  background-size: 100% 100%, 100% 100%, calc(20 * var(--u)) auto;
+}
 
-  /* Parchment surface. Texture image is layered in M2 via --page-texture. */
-  .parchment {
-    background-color: var(--color-parchment-100);
-    background-image:
-      var(--page-texture, none),
-      radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(143 109 51 / 0.18) 100%);
-    background-size: cover;
-    color: var(--color-ink-iron-gall);
-    border-radius: var(--radius-page);
-  }
+.parchment {
+  background-color: var(--color-parchment-100);
+  background-image: var(--tex-parchment, none);
+  background-size: calc(22 * var(--u)) auto;
+  color: var(--color-ink-iron-gall);
+}
 
-  /* Ruled lines (PageLines component will toggle this class). */
-  .page-ruled {
-    background-image:
-      linear-gradient(to right, transparent 3.25rem, var(--page-margin-color) 3.25rem, var(--page-margin-color) calc(3.25rem + 1px), transparent calc(3.25rem + 1px)),
-      repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--page-line-gap) - 1px), var(--page-line-color) calc(var(--page-line-gap) - 1px), var(--page-line-color) var(--page-line-gap));
-  }
+/* ───────────────────────── The case: shadows, board, spine ───────────────────────── */
 
-  /*
-   * Shadow overlay for a page: darkens toward the gutter.
-   * --leaf-turn (0..1) will deepen the shadow while a page is mid-turn.
-   */
-  .page-shadow {
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      to right,
-      rgb(31 20 12 / calc(0.28 + var(--leaf-turn) * 0.3)) 0%,
-      rgb(31 20 12 / 0.06) 8%,
-      transparent 22%
-    );
-  }
+.book-shadow {
+  z-index: 0;
+  top: 0;
+  width: var(--board-w);
+  height: var(--board-h);
+  pointer-events: none;
+  /* Contact shadow + soft ambient shadow, falling away from a light at the top left. */
+  box-shadow:
+    0 0 0.2em 0.05em rgb(8 4 2 / 0.75),
+    0.45em 0.7em 0.9em rgb(8 4 2 / 0.55),
+    1.4em 2.4em 3.4em rgb(8 4 2 / 0.5);
+}
 
-  /* Leather surface for the cover. Texture image is layered in M2 via --cover-texture. */
-  .leather {
-    background-color: var(--color-leather-800);
-    background-image:
-      var(--cover-texture, none),
-      radial-gradient(ellipse at 40% 30%, rgb(255 241 201 / 0.06), transparent 60%);
-    background-size: cover;
-    border-radius: var(--radius-cover);
-    box-shadow: var(--shadow-book);
+.book-shadow--right {
+  left: var(--board-w);
+  border-radius: 0 0.5em 0.5em 0;
+}
+
+.book-shadow--left {
+  left: 0;
+  border-radius: 0.5em 0 0 0.5em;
+}
+
+.book-board {
+  z-index: 1;
+  top: 0;
+  left: var(--board-w);
+  width: var(--board-w);
+  height: var(--board-h);
+  border-radius: 0 0.5em 0.5em 0;
+  /* Board thickness seen at the fore-edge and tail. */
+  box-shadow:
+    0.5em 0.58em 0 -0.02em #1b0f08,
+    inset -0.08em -0.08em 0.25em rgb(0 0 0 / 0.5);
+}
+
+.book-spine {
+  z-index: 2;
+  top: -0.18em;
+  left: calc(var(--board-w) - 0.8em);
+  width: 1.6em;
+  height: calc(var(--board-h) + 0.36em);
+  border-radius: 0.7em / 0.5em;
+  background:
+    linear-gradient(90deg, #160c06 0%, #3e2416 22%, #6a4128 48%, #4a2c1a 70%, #160c06 100%);
+  box-shadow: 0.1em 0.2em 0.3em rgb(0 0 0 / 0.5);
+}
+
+/* Silk headbands at the top and tail of the gutter. */
+.book-spine::before,
+.book-spine::after {
+  content: '';
+  position: absolute;
+  left: 0.35em;
+  right: 0.35em;
+  height: 0.42em;
+  border-radius: 0.2em;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 50%, rgb(0 0 0 / 0.35)),
+    repeating-linear-gradient(90deg, var(--color-ribbon-600) 0 0.16em, var(--color-gold-400) 0.16em 0.27em);
+}
+
+.book-spine::before {
+  top: 0.5em;
+}
+
+.book-spine::after {
+  bottom: 0.5em;
+}
+
+/* Cream page edges visible between the boards while the book is shut. */
+.book-block-edge {
+  z-index: 3;
+  top: 0.32em;
+  left: calc(var(--board-w) + 0.28em);
+  width: calc(var(--board-w) - 0.3em);
+  height: calc(var(--board-h) - 0.3em);
+  pointer-events: none;
+}
+
+.book-block-edge::before,
+.book-block-edge::after {
+  content: '';
+  position: absolute;
+  background-color: #e4d2ab;
+}
+
+.book-block-edge::before {
+  top: 0.4em;
+  right: 0;
+  bottom: 0;
+  width: 0.5em;
+  border-radius: 0 0.2em 0.2em 0;
+  background-image: repeating-linear-gradient(90deg, rgb(120 90 50 / 0.35) 0 0.03em, transparent 0.03em 0.09em);
+}
+
+.book-block-edge::after {
+  left: 0.4em;
+  right: 0;
+  bottom: 0;
+  height: 0.5em;
+  border-radius: 0 0 0.2em 0.2em;
+  background-image: repeating-linear-gradient(180deg, rgb(120 90 50 / 0.35) 0 0.03em, transparent 0.03em 0.09em);
+}
+
+/* ───────────────────────── Page blocks ───────────────────────── */
+
+.page-block {
+  top: var(--board-pad);
+  width: var(--page-w);
+  height: var(--page-h);
+}
+
+.page-block--right {
+  z-index: 4;
+  left: var(--board-w);
+  border-radius: 0 0.3em 0.3em 0;
+  /* The stack of leaves beneath, stepping out toward the fore-edge. */
+  box-shadow:
+    0.07em 0.05em 0 #d8c59c,
+    0.14em 0.1em 0 #efe2c2,
+    0.21em 0.15em 0 #cdb88d,
+    0.28em 0.2em 0 #e8d9b5,
+    0.35em 0.25em 0 #bfa77a,
+    0.45em 0.35em 0.25em rgb(20 10 4 / 0.4);
+}
+
+.page-block--left {
+  z-index: 7;
+  left: var(--board-pad);
+  border-radius: 0.3em 0 0 0.3em;
+  box-shadow:
+    -0.07em 0.05em 0 #d8c59c,
+    -0.14em 0.1em 0 #efe2c2,
+    -0.21em 0.15em 0 #cdb88d,
+    -0.28em 0.2em 0 #e8d9b5,
+    -0.35em 0.25em 0 #bfa77a,
+    -0.45em 0.35em 0.25em rgb(20 10 4 / 0.4);
+}
+
+.page-block--hidden {
+  visibility: hidden;
+}
+
+/* The binding: pages curving down into the spine, darkest at the fold. */
+.book-gutter {
+  z-index: 7;
+  top: var(--board-pad);
+  left: calc(var(--board-w) - 2.2em);
+  width: 4.4em;
+  height: var(--page-h);
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 0%, rgb(60 35 15 / 0.1) 30%, rgb(40 22 8 / 0.42) 47%, rgb(20 10 3 / 0.6) 50%, rgb(40 22 8 / 0.42) 53%, rgb(60 35 15 / 0.1) 70%, transparent 100%);
+}
+
+/* Shadow thrown on the right pages by the cover while it is lifted. */
+.cover-cast-shadow {
+  z-index: 5;
+  top: var(--board-pad);
+  left: var(--board-w);
+  width: var(--page-w);
+  height: var(--page-h);
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(25 12 4 / 0.75) 0%, rgb(25 12 4 / 0.35) 35%, rgb(25 12 4 / 0.08) 80%);
+}
+
+/* ───────────────────────── Cover ───────────────────────── */
+
+.cover-leaf {
+  z-index: 6;
+  top: 0;
+  left: var(--board-w);
+  width: var(--board-w);
+  height: var(--board-h);
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.cover-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.cover-face--front {
+  border-radius: 0 0.5em 0.5em 0;
+  overflow: hidden;
+  box-shadow:
+    inset 0.06em 0.06em 0 rgb(255 225 170 / 0.12),
+    inset -0.1em -0.12em 0.2em rgb(0 0 0 / 0.45),
+    inset 0 0 1.6em rgb(10 5 2 / 0.55);
+}
+
+.cover-face--back {
+  transform: rotateY(180deg);
+  border-radius: 0.5em 0 0 0.5em;
+  overflow: hidden;
+  box-shadow: inset 0 0 1.2em rgb(10 5 2 / 0.6);
+}
+
+.cover-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgb(10 5 2);
+}
+
+/* Worn, lighter leather where hands have held the book for years. */
+.cover-wear {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 100% 0%, rgb(190 140 95 / 0.2), transparent 3.2em),
+    radial-gradient(circle at 100% 100%, rgb(190 140 95 / 0.22), transparent 3.4em),
+    radial-gradient(ellipse 2em 5em at 100% 50%, rgb(170 120 80 / 0.16), transparent),
+    linear-gradient(90deg, transparent 96%, rgb(160 115 75 / 0.14));
+}
+
+/* The hinge groove where the board meets the spine. */
+.cover-joint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 1.05em;
+  width: 0.5em;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.1) 45%, rgb(255 220 170 / 0.08) 60%, transparent);
+}
+
+.cover-stitch {
+  position: absolute;
+  inset: 0.6em 0.6em 0.6em 1.85em;
+  border: 0.1em dashed rgb(201 166 107 / 0.5);
+  border-radius: 0.35em;
+  filter: drop-shadow(0 0.05em 0 rgb(0 0 0 / 0.7));
+}
+
+/* Gold-tooled ornament: light from above, pressed into the leather. */
+.gilt {
+  color: var(--color-gold-500);
+  filter: drop-shadow(0 -0.04em 0 rgb(0 0 0 / 0.65)) drop-shadow(0 0.05em 0 rgb(255 225 160 / 0.16));
+}
+
+.cover-gilt-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.cover-frame {
+  position: absolute;
+  inset: 1.6em 1.6em 1.6em 2.8em;
+  border: 0.1em solid currentColor;
+  border-radius: 0.2em;
+}
+
+.cover-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0.3em;
+  border: 0.05em solid currentColor;
+  opacity: 0.7;
+}
+
+.cover-gilt-corner {
+  position: absolute;
+  width: 3.2em;
+  height: 3.2em;
+}
+
+.cover-metal-corner {
+  position: absolute;
+  width: 3em;
+  height: 3em;
+  filter: drop-shadow(0.06em 0.1em 0.08em rgb(0 0 0 / 0.6));
+}
+
+.cover-title-block {
+  position: absolute;
+  inset: 4.6em 1.6em auto 2.8em;
+  text-align: center;
+}
+
+.cover-title {
+  font-family: var(--font-display);
+  font-size: 2.15em;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  padding-left: 0.16em; /* balance the trailing letter-spacing */
+  line-height: 1;
+  background: linear-gradient(180deg, #f3e0a6 0%, #d4b06a 38%, #9a7434 62%, #caa35c 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 -0.03em 0 rgb(0 0 0 / 0.75)) drop-shadow(0 0.04em 0 rgb(255 225 160 / 0.22));
+}
+
+.cover-rule {
+  display: block;
+  width: 12em;
+  height: 1.2em;
+  margin: 0.8em auto 0;
+}
+
+.cover-medallion {
+  position: absolute;
+  left: calc(50% + 0.6em);
+  top: 50%;
+  width: 8.5em;
+  height: 8.5em;
+  translate: -50% -42%;
+}
+
+.cover-tagline {
+  position: absolute;
+  inset: auto 2em 4.2em 3.2em;
+  text-align: center;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 0.95em;
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+  color: #c4a265;
+  filter: drop-shadow(0 -0.04em 0 rgb(0 0 0 / 0.7)) drop-shadow(0 0.05em 0 rgb(255 225 160 / 0.12));
+}
+
+.cover-keeper {
+  position: absolute;
+  right: 3.1em;
+  top: calc(50% - 1.62em);
+  width: 2.5em;
+  height: 3.25em;
+  filter: drop-shadow(0.05em 0.1em 0.06em rgb(0 0 0 / 0.65));
+}
+
+/* Inside of the cover: the leather turn-in around a marbled pastedown. */
+.cover-inside {
+  position: absolute;
+  inset: 0.45em 0 0.45em 0.45em;
+  border-radius: 0.3em 0 0 0.3em;
+  background:
+    radial-gradient(ellipse at 30% 30%, rgb(122 31 36 / 0.25), transparent 60%),
+    repeating-radial-gradient(circle at 70% 60%, rgb(60 20 20 / 0.25) 0 0.4em, rgb(90 40 30 / 0.2) 0.4em 0.9em),
+    #3a1a16;
+  box-shadow: inset 0 0 0.6em rgb(0 0 0 / 0.6);
+}
+
+.page-block--on-cover {
+  position: absolute;
+  top: var(--board-pad);
+  left: var(--board-pad);
+  width: var(--page-w);
+  height: var(--page-h);
+  border-radius: 0.3em 0 0 0.3em;
+  box-shadow:
+    -0.07em 0.05em 0 #d8c59c,
+    -0.14em 0.1em 0 #efe2c2,
+    -0.21em 0.15em 0 #cdb88d,
+    -0.28em 0.2em 0 #e8d9b5,
+    -0.35em 0.25em 0 #bfa77a;
+}
+
+/* ───────────────────────── Clasp ───────────────────────── */
+
+.clasp {
+  z-index: 11;
+  top: calc(var(--board-h) / 2 - 1.9em);
+  left: calc(2 * var(--board-w) - 7.15em);
+  width: 7.6em;
+  height: 3.8em;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform-origin: calc(100% - 0.45em) center;
+  transform-style: preserve-3d;
+  cursor: pointer;
+  will-change: transform;
+}
+
+.clasp:disabled {
+  cursor: default;
+}
+
+.clasp-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.clasp-face--back {
+  transform: rotateY(180deg);
+}
+
+.clasp-body {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0.1em 0.18em 0.14em rgb(10 5 2 / 0.6));
+}
+
+.clasp-strap {
+  position: absolute;
+  left: 2.6em;
+  right: 0;
+  top: 0.72em;
+  height: 2.36em;
+  border-radius: 0.15em 0.45em 0.45em 0.15em;
+  background:
+    linear-gradient(180deg, rgb(255 225 170 / 0.12), transparent 30%, transparent 70%, rgb(0 0 0 / 0.4)),
+    linear-gradient(90deg, transparent 85%, rgb(0 0 0 / 0.35)),
+    var(--tex-leather, none),
+    var(--color-leather-700);
+  background-size: 100% 100%, 100% 100%, calc(12 * var(--u)) auto, auto;
+}
+
+.clasp-strap::after {
+  content: '';
+  position: absolute;
+  inset: 0.22em 0.5em 0.22em 0.3em;
+  border-block: 0.08em dashed rgb(201 166 107 / 0.55);
+}
+
+.clasp-face--back .clasp-strap {
+  /* Suede underside. */
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.25), transparent 30%, transparent 70%, rgb(0 0 0 / 0.35)),
+    #6b4a35;
+}
+
+.clasp-face--back .clasp-strap::after {
+  display: none;
+}
+
+.clasp-plate {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 4.65em;
+  height: 3.8em;
+  transition: filter 0.25s ease;
+}
+
+.clasp-plate > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.clasp-boss {
+  position: absolute;
+  left: 1.72em;
+  top: 0.94em;
+  width: 1.92em;
+  height: 1.92em;
+}
+
+.clasp-face--back .clasp-plate {
+  filter: brightness(0.7) saturate(0.8);
+  transform: scaleX(-1);
+}
+
+/* A slow glint invites the first touch. */
+.clasp-glint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Roughly the plate's outline, so the glint never spills onto the leather. */
+  clip-path: polygon(3% 50%, 14% 24%, 37% 10%, 97% 10%, 97% 90%, 37% 90%, 14% 76%);
+  background: linear-gradient(105deg, transparent 42%, rgb(255 246 214 / 0.6) 50%, transparent 58%);
+  background-size: 320% 100%;
+  background-position: 160% 0;
+  mix-blend-mode: screen;
+  animation: clasp-glint 7s ease-in-out 2.5s infinite;
+}
+
+.clasp:not(:disabled):hover .clasp-plate,
+.clasp:focus-visible .clasp-plate {
+  filter: brightness(1.15) drop-shadow(0 0 0.35em rgb(255 217 138 / 0.45));
+}
+
+.clasp:focus-visible {
+  outline: none;
+}
+
+/* ───────────────────────── Page turning ───────────────────────── */
+
+.flip-leaf {
+  z-index: 10;
+  top: var(--board-pad);
+  left: var(--board-w);
+  width: var(--page-w);
+  height: var(--page-h);
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face--front {
+  border-radius: 0 0.3em 0.3em 0;
+  overflow: hidden;
+}
+
+.flip-face--back {
+  transform: rotateY(180deg);
+  border-radius: 0.3em 0 0 0.3em;
+  overflow: hidden;
+}
+
+.flip-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.flip-face--front .flip-shade {
+  background: linear-gradient(90deg, rgb(40 20 6 / 0.15), rgb(40 20 6 / 0.55));
+}
+
+.flip-face--back .flip-shade {
+  background: linear-gradient(270deg, rgb(40 20 6 / 0.15), rgb(40 20 6 / 0.55));
+}
+
+/* Shadows the moving leaf throws onto the pages beneath it. */
+.flip-cast {
+  z-index: 9;
+  top: var(--board-pad);
+  width: var(--page-w);
+  height: var(--page-h);
+  pointer-events: none;
+}
+
+.flip-cast--right {
+  left: var(--board-w);
+  background: linear-gradient(90deg, rgb(30 15 5 / 0.55), rgb(30 15 5 / 0.18) 45%, transparent 85%);
+}
+
+.flip-cast--left {
+  left: var(--board-pad);
+  background: linear-gradient(270deg, rgb(30 15 5 / 0.55), rgb(30 15 5 / 0.18) 45%, transparent 85%);
+}
+
+/* Dog-eared corners that turn the page. */
+.turn-corner {
+  position: absolute;
+  bottom: 0;
+  z-index: 3;
+  width: 4.5em;
+  height: 4.5em;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.turn-corner::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 1.15em;
+  height: 1.15em;
+  transition:
+    width 0.35s var(--ease-page),
+    height 0.35s var(--ease-page);
+}
+
+.turn-corner--next {
+  right: 0;
+}
+
+.turn-corner--next::before {
+  right: 0;
+  border-top-left-radius: 0.4em;
+  background: linear-gradient(to top left, transparent 49%, #d9c49a 51%, #efe2c2 75%, #f6ecd2);
+  filter: drop-shadow(-0.12em -0.1em 0.12em rgb(40 20 6 / 0.35));
+}
+
+.turn-corner--prev {
+  left: 0;
+}
+
+.turn-corner--prev::before {
+  left: 0;
+  border-top-right-radius: 0.4em;
+  background: linear-gradient(to top right, transparent 49%, #d9c49a 51%, #efe2c2 75%, #f6ecd2);
+  filter: drop-shadow(0.12em -0.1em 0.12em rgb(40 20 6 / 0.35));
+}
+
+.turn-corner:hover::before,
+.turn-corner:focus-visible::before {
+  width: 2.4em;
+  height: 2.4em;
+}
+
+.turn-corner:focus-visible {
+  outline: none;
+}
+
+/* ───────────────────────── A page ───────────────────────── */
+
+.diary-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block: 2.3em 1.5em;
+  background-image: var(--page-shading), var(--tex-parchment, none);
+  background-size: 100% 100%, calc(22 * var(--u)) auto;
+}
+
+/* Gutter: the page curves down into the binding, catching a highlight just before it. */
+.diary-page--right {
+  padding-inline: 3em 2.4em;
+  border-radius: 0 0.3em 0.3em 0;
+  --page-shading:
+    linear-gradient(90deg, rgb(70 40 15 / 0.38) 0, rgb(70 40 15 / 0.14) 3.5%, rgb(255 250 235 / 0.2) 8%, transparent 16%, transparent 90%, rgb(110 70 30 / 0.12) 100%),
+    radial-gradient(ellipse 85% 75% at 55% 48%, transparent 60%, rgb(120 80 35 / 0.18) 100%);
+}
+
+.diary-page--left {
+  padding-inline: 2.4em 3em;
+  border-radius: 0.3em 0 0 0.3em;
+  --page-shading:
+    linear-gradient(270deg, rgb(70 40 15 / 0.38) 0, rgb(70 40 15 / 0.14) 3.5%, rgb(255 250 235 / 0.2) 8%, transparent 16%, transparent 90%, rgb(110 70 30 / 0.12) 100%),
+    radial-gradient(ellipse 85% 75% at 45% 48%, transparent 60%, rgb(120 80 35 / 0.18) 100%);
+}
+
+/* A faint old tea-ring on some leaves. */
+.diary-page--stained {
+  background-image:
+    radial-gradient(circle at 78% 86%, transparent 2.3em, rgb(140 90 40 / 0.07) 2.45em, rgb(140 90 40 / 0.03) 2.7em, transparent 2.8em),
+    var(--page-shading),
+    var(--tex-parchment, none);
+  background-size: 100% 100%, 100% 100%, calc(22 * var(--u)) auto;
+}
+
+.diary-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.diary-page--left .diary-page__header {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.diary-page__weekday {
+  font-family: var(--font-display);
+  font-size: 0.72em;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--color-bronze-600);
+}
+
+.diary-page__date {
+  margin-top: 0.12em;
+  font-family: var(--font-display);
+  font-size: 1.5em;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--color-ink-sepia);
+}
+
+.diary-page__year {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 0.82em;
+  color: var(--color-bronze-500);
+}
+
+/* Reserved for the mood indicator (M3): an empty wax-seal outline. */
+.diary-page__mood-seal {
+  flex-shrink: 0;
+  width: 2.7em;
+  height: 2.7em;
+  margin-top: 0.1em;
+  border-radius: 50%;
+  border: 0.07em dashed rgb(107 74 47 / 0.4);
+  box-shadow: inset 0 0 0 0.32em rgb(107 74 47 / 0.05);
+}
+
+.diary-page__rule {
+  display: block;
+  width: 100%;
+  height: 1.1em;
+  margin: 0.55em 0 0.35em;
+  color: rgb(107 74 47 / 0.55);
+}
+
+.page-lines {
+  --line: 1.6em;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  font-family: var(--font-hand);
+  font-size: 0.98em;
+  line-height: var(--line);
+  color: var(--color-ink-iron-gall);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--line) - 0.06em),
+    rgb(91 58 30 / 0.2) calc(var(--line) - 0.06em),
+    rgb(91 58 30 / 0.2) var(--line)
+  );
+}
+
+.page-lines__text {
+  position: relative;
+  top: 0.3em;
+  margin: 0;
+  padding-inline: 0.25em;
+  overflow-wrap: break-word;
+  opacity: 0.88;
+}
+
+.diary-page__footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  margin-top: 0.6em;
+  font-family: var(--font-display);
+  font-size: 0.82em;
+  letter-spacing: 0.08em;
+  color: var(--color-bronze-600);
+}
+
+.diary-page__footer svg {
+  width: 1.3em;
+  height: auto;
+  opacity: 0.7;
+}
+
+.diary-page__footer svg:last-child {
+  transform: scaleX(-1);
+}
+
+/* ───────────────────────── Bookmark ribbon ───────────────────────── */
+
+.ribbon {
+  z-index: 8;
+  top: 0;
+  left: calc(var(--board-w) + 0.3em);
+  width: 1.1em;
+  height: calc(var(--board-h) + var(--ribbon-tail));
+  pointer-events: none;
+  filter: drop-shadow(0.08em 0.16em 0.1em rgb(20 8 4 / 0.5));
+}
+
+.ribbon-tug,
+.ribbon-sway {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 0;
+}
+
+.ribbon-sway {
+  transition: transform 0.6s var(--ease-cover);
+}
+
+.ribbon:has(.ribbon-piece:hover) .ribbon-sway {
+  transform: rotate(0.6deg);
+}
+
+.ribbon-piece {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.38), transparent 20%, rgb(255 205 195 / 0.14) 48%, transparent 76%, rgb(0 0 0 / 0.4)),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 0.05em, transparent 0.05em 0.12em),
+    var(--color-ribbon-600);
+}
+
+.ribbon-nub {
+  top: 0.08em;
+  height: calc(var(--board-pad) + 0.1em);
+  border-radius: 0.15em 0.15em 0 0;
+}
+
+.ribbon-body {
+  top: var(--board-pad);
+  height: var(--page-h);
+  /* Gentle folds where the silk lies over the page. */
+  background:
+    linear-gradient(180deg, transparent 0 18%, rgb(0 0 0 / 0.14) 24%, rgb(255 220 210 / 0.07) 27%, transparent 33%, transparent 62%, rgb(0 0 0 / 0.12) 68%, rgb(255 220 210 / 0.06) 71%, transparent 76%),
+    linear-gradient(90deg, rgb(0 0 0 / 0.38), transparent 20%, rgb(255 205 195 / 0.14) 48%, transparent 76%, rgb(0 0 0 / 0.4)),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 0.05em, transparent 0.05em 0.12em),
+    var(--color-ribbon-600);
+}
+
+.ribbon-tail {
+  top: calc(var(--board-h) - var(--board-pad));
+  height: calc(var(--board-pad) + var(--ribbon-tail));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.95em), 0 100%);
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.3) 0, transparent 22%, rgb(255 220 210 / 0.08) 40%, transparent 60%),
+    linear-gradient(90deg, rgb(0 0 0 / 0.38), transparent 20%, rgb(255 205 195 / 0.14) 48%, transparent 76%, rgb(0 0 0 / 0.4)),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 0.05em, transparent 0.05em 0.12em),
+    var(--color-ribbon-700);
+}
+
+/* While the book is shut the tail emerges from under the boards, not over the cover. */
+.ribbon[data-placement='closed'] .ribbon-tail {
+  clip-path: polygon(0 var(--board-pad), 100% var(--board-pad), 100% 100%, 50% calc(100% - 0.95em), 0 100%);
+}
+
+.ribbon-piece:focus-visible {
+  outline: 0.1em solid var(--color-gold-400);
+  outline-offset: 0.1em;
+}
+
+/* ───────────────────────── Small screens ───────────────────────── */
+
+@media (max-width: 640px) {
+  /* Below tablet width, use more of the screen: trim the side margin. */
+  .diary-scene {
+    --u: clamp(5px, min(calc((100vw - 1rem) / 65), calc((100dvh - 1rem) / 41.5)), 26px);
   }
+}
+
+/* ───────────────────────── Compositing ───────────────────────── */
+
+/*
+ * Framer Motion drives these opacities from JavaScript. Without their own layers every change
+ * would repaint them (one carries a large blurred shadow). As layers, changing opacity is
+ * compositor-only work.
+ */
+.book-shadow--left,
+.book-block-edge,
+.cover-cast-shadow,
+.book-gutter,
+.cover-shade,
+.flip-cast,
+.flip-shade {
+  will-change: opacity;
+}
+
+/*
+ * Faces of turning parts: pin each face's raster scale so the browser does not re-rasterise
+ * the detailed cover or page as its projected size changes mid-turn.
+ */
+.cover-face,
+.flip-face,
+.clasp-face {
+  will-change: transform;
 }

@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "textures": "node scripts/build-textures.mjs"
   },
   "dependencies": {
     "dexie": "^4.4.7",

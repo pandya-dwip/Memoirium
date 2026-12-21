@@ -11,8 +11,9 @@
 :root {
   --duration-quick: 150ms;
   --duration-base: 300ms;
-  --duration-page-turn: 900ms;
-  --duration-cover-open: 1400ms;
+  /* Mirrored in src/components/diary/diary.motion.ts (TIMING). */
+  --duration-page-turn: 1000ms;
+  --duration-cover-open: 1900ms;
 }
 
 /* Soft candle flicker for glow layers (M4: Lighting.tsx). */
@@ -29,6 +30,20 @@
   to { background-position: 200% 0; }
 }
 
+/* A glint of light crossing the clasp now and then: an invitation to touch it. */
+@keyframes clasp-glint {
+  0% { background-position: 160% 0; }
+  22%, 100% { background-position: -60% 0; }
+}
+
+/* Dust motes drifting up through the candlelight. Transform/opacity only. */
+@keyframes mote-drift {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  20% { opacity: var(--mote-opacity, 0.7); }
+  80% { opacity: calc(var(--mote-opacity, 0.7) * 0.7); }
+  100% { transform: translate3d(var(--mote-dx, 20px), -90px, 0); opacity: 0; }
+}
+
 @layer utilities {
   .animate-candle-flicker {
     animation: candle-flicker 4s ease-in-out infinite;
@@ -39,6 +54,7 @@
   *,
   *::before,
   *::after {
+    /* Ambient loops end on their first (invisible) frame; one-shot effects jump to the end. */
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

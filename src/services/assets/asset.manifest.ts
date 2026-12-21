@@ -5,9 +5,12 @@
  *   so large textures and audio never bloat the JS bundle.
  * - Components never hard-code asset paths: they reference an entry in ASSETS.
  * - File naming: kebab-case, `<subject>-<variant>.<ext>`, e.g. `walnut-desk-01.webp`.
- * - Preferred formats: textures → .webp (with .jpg fallback only if needed), decorations → .svg/.webp,
+ * - Preferred formats: textures → .webp, rendered from the procedural SVG sources in assets-src/
+ *   (`npm run textures`); never use filter-heavy SVG directly as a CSS background,
  *   audio → .ogg plus .mp3 (Safari), fonts → .woff2.
- * - Entries are listed now so their paths are agreed; the files themselves are added in M2–M4.
+ * - Metalwork and ornaments (clasp, corners, medallion, ribbon) are inline SVG/CSS components in
+ *   src/components/diary, not files: they stay crisp at any size and share the design tokens.
+ * - Sound entries are listed now so their paths are agreed; the files arrive in M4.
  *   Use `assetUrl()` so paths keep working if the app is later served from a sub-path.
  */
 
@@ -32,12 +35,6 @@ export const ASSETS = {
     deskWood: assetUrl('textures/wood/desk-wood.webp'),
     coverLeather: assetUrl('textures/leather/cover-leather.webp'),
     pageParchment: assetUrl('textures/parchment/page-parchment.webp'),
-  },
-  decorations: {
-    clasp: assetUrl('decorations/book-clasp.svg'),
-    bookmarkRibbon: assetUrl('decorations/bookmark-ribbon.svg'),
-    cornerOrnament: assetUrl('decorations/corner-ornament.svg'),
-    magicDust: assetUrl('decorations/magic-dust.webp'),
   },
   sounds: {
     bookOpen: audio('book-open', 'sfx'),

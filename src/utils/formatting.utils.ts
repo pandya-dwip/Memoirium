@@ -9,6 +9,25 @@ export function formatDiaryHeading(value: DiaryDate, locale = 'en-GB'): string {
   return `${weekday}, the ${ordinal(date.getDate())} of ${month}, ${date.getFullYear()}`;
 }
 
+export interface DiaryDateParts {
+  /** "Monday" */
+  weekday: string;
+  /** "the 21st of December" */
+  dayOfMonth: string;
+  /** "2026" */
+  year: string;
+}
+
+/** The pieces a page header sets in different type: weekday, day and month, year. */
+export function formatDiaryDateParts(value: DiaryDate, locale = 'en-GB'): DiaryDateParts {
+  const date = fromDiaryDate(value);
+  return {
+    weekday: date.toLocaleDateString(locale, { weekday: 'long' }),
+    dayOfMonth: `the ${ordinal(date.getDate())} of ${date.toLocaleDateString(locale, { month: 'long' })}`,
+    year: String(date.getFullYear()),
+  };
+}
+
 /** Compact form for navigation and lists, e.g. "21 Dec 2026". */
 export function formatDiaryShort(value: DiaryDate, locale = 'en-GB'): string {
   return fromDiaryDate(value).toLocaleDateString(locale, {

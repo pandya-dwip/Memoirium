@@ -7,6 +7,7 @@
  */
 @import 'tailwindcss';
 @import './typography.css';
+@import './atmosphere.css';
 @import './diary.css';
 @import './animations.css';
 
