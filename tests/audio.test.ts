@@ -238,3 +238,95 @@ describe('AudioEngine', () => {
     expect(out[5]).toBe(5);
   });
 });
+
+describe('the clasp unlocking', () => {
+  // Real easings and timings of the clasp animation: the sound must stay on them.
+  const curve = (x1: number, y1: number, x2: number, y2: number) => (x: number) => {
+    const c = (t: number, a: number, b: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 50; i++) {
+      const mid = (lo + hi) / 2;
+      if (c(mid, x1, x2) < x) lo = mid;
+      else hi = mid;
+    }
+    return c((lo + hi) / 2, y1, y2);
+  };
+
+  it('places each layer on its moment of the clasp animation', async () => {
+    const { TIMING, EASE } = await import('@/components/diary/diary.motion');
+    const { CLASP_UNLOCK_TIMES: T } = await import('@/services/audio/clasp.sound');
+    const back = curve(0.33, 1.53, 0.69, 0.99); // framer-motion backOut, used by the boss
+    const lift = curve(...EASE.lift);
+    const first = (f: (x: number) => number, y: number) => {
+      for (let i = 0; i <= 2000; i++) if (f(i / 2000) >= y) return i / 2000;
+      return 1;
+    };
+    const knobStart = 0.06;
+    expect(T.release).toBeCloseTo(knobStart + first(back, 1) * TIMING.knobTurn, 2); // boss passes 90°
+    let peak = 0;
+    for (let i = 0; i <= 2000; i++) if (back(i / 2000) > back(peak)) peak = i / 2000;
+    expect(T.stop).toBeCloseTo(knobStart + peak * TIMING.knobTurn, 2); // boss at its stop
+    expect(T.strapStart).toBeCloseTo(Math.max(TIMING.claspPress, knobStart + TIMING.knobTurn), 2);
+    expect(T.strapDuration).toBe(TIMING.strapSwing);
+    expect(T.landing).toBeCloseTo(T.strapStart + first(lift, 0.97) * TIMING.strapSwing, 2); // end meets the desk
+    expect(T.landing + 0.3).toBeLessThan(T.strapStart + TIMING.strapSwing + 0.15); // rattle fades as the cover starts
+  });
+
+  it('renders a clean, cohesive sound whose loudest moment is the latch', async () => {
+    const { renderClaspUnlock, CLASP_UNLOCK_TIMES: T } = await import('@/services/audio/clasp.sound');
+    const rate = 48000;
+    let s = 3;
+    const rng = () => ((s = (s * 16807) % 2147483647), s / 2147483647);
+    const { left, right } = renderClaspUnlock(rate, rng);
+    let peak = 0;
+    let peakAt = 0;
+    for (let i = 0; i < left.length; i++) {
+      const a = Math.max(Math.abs(left[i] ?? 0), Math.abs(right[i] ?? 0));
+      expect(Number.isFinite(a)).toBe(true);
+      if (a > peak) [peak, peakAt] = [a, i / rate];
+    }
+    expect(peak).toBeLessThan(0.5);
+    expect(Math.abs(peakAt - (T.release + 0.016))).toBeLessThan(0.03);
+    const rms = (from: number, to: number) => {
+      let e = 0;
+      for (let i = Math.floor(from * rate); i < to * rate; i++) e += (right[i] ?? 0) ** 2;
+      return Math.sqrt(e / ((to - from) * rate));
+    };
+    const latch = rms(T.release, T.release + 0.06);
+    // Every layer is there, and quieter than the latch.
+    for (const [from, to] of [[0.12, 0.23], [0.56, 0.68], [0.75, 1.05], [T.landing, T.landing + 0.1]] as const) {
+      const layer = rms(from, to);
+      expect(layer).toBeGreaterThan(latch / 100);
+      expect(layer).toBeLessThan(latch / 2);
+    }
+    expect(Math.abs(left.at(-1) ?? 1)).toBeLessThan(1e-4); // ends in silence, no click
+  });
+
+  it('with reduced motion plays only the latch, at once', async () => {
+    const { renderClaspUnlock } = await import('@/services/audio/clasp.sound');
+    const { left } = renderClaspUnlock(48000, () => 0.5, true);
+    expect(left.length / 48000).toBeLessThan(0.6);
+    let peakAt = 0;
+    left.forEach((v, i) => {
+      if (Math.abs(v) > Math.abs(left[peakAt] ?? 0)) peakAt = i;
+    });
+    expect(peakAt / 48000).toBeLessThan(0.05);
+  });
+
+  it('plays as one rendered voice, replaced (not stacked) by a repeat, and silent when muted', () => {
+    const { ctx, engine } = setup();
+    engine.unlock();
+    const buffers = ctx.gains.length;
+    engine.play('claspUnlock');
+    const stopped = FakeSource.stopped;
+    engine.play('claspUnlock');
+    expect(FakeSource.stopped).toBeGreaterThan(stopped);
+    expect(ctx.gains.length).toBeGreaterThan(buffers);
+    engine.configure(prefs({ effectsEnabled: false }));
+    const started = FakeSource.started;
+    engine.play('claspUnlock');
+    engine.play('claspUnlock', { brief: true });
+    expect(FakeSource.started).toBe(started);
+  });
+});

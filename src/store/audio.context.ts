@@ -1,8 +1,8 @@
 import { createContext, useContext } from 'react';
-import type { EffectName } from '@/services/audio/audio.service';
+import type { EffectName, PlayOptions } from '@/services/audio/audio.service';
 
 /** Plays an interaction sound if sounds are on (and allowed by the browser yet). */
-export type PlaySound = (name: EffectName) => void;
+export type PlaySound = (name: EffectName, options?: PlayOptions) => void;
 
 const silent: PlaySound = () => {};
 

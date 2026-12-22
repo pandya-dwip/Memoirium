@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { AudioEngine, type AudioPreferences, type EffectName } from '@/services/audio/audio.service';
+import { AudioEngine, type AudioPreferences, type EffectName, type PlayOptions } from '@/services/audio/audio.service';
 import { AudioContext } from './audio.context';
 import { useSettings } from './settings.context';
 
@@ -46,6 +46,6 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     engine.current?.configure({ effectsEnabled, effectsVolume, penEnabled, ambientEnabled, ambientSound, ambientVolume });
   }, [effectsEnabled, effectsVolume, penEnabled, ambientEnabled, ambientSound, ambientVolume]);
 
-  const play = useCallback((name: EffectName) => engine.current?.play(name), []);
+  const play = useCallback((name: EffectName, options?: PlayOptions) => engine.current?.play(name, options), []);
   return <AudioContext.Provider value={play}>{children}</AudioContext.Provider>;
 }

@@ -1,4 +1,5 @@
 import type { AmbientSound } from '@/types/settings.types';
+import { renderClaspUnlock } from './clasp.sound';
 
 /**
  * The diary's sounds, synthesised with the Web Audio API.
@@ -17,6 +18,14 @@ import type { AmbientSound } from '@/types/settings.types';
  */
 
 export type EffectName = 'claspUnlock' | 'claspLock' | 'coverOpen' | 'coverClose' | 'pageTurn' | 'ribbon' | 'pen';
+
+export interface PlayOptions {
+  /** Reduced motion: nothing visibly moves, so only the essential moment sounds (the clasp's latch). */
+  brief?: boolean;
+}
+
+/** Rendered variants of the clasp, taken in turn so a repeat is never quite identical. */
+const CLASP_VARIANTS = 3;
 
 export interface AudioPreferences {
   effectsEnabled: boolean;
@@ -83,6 +92,8 @@ export class AudioEngine {
   private prefs: AudioPreferences;
   private hidden = false;
   private disposed = false;
+  // The first play takes variant 0, the first one prepared.
+  private claspVariant = CLASP_VARIANTS - 1;
 
   constructor(
     initial: AudioPreferences,
@@ -114,6 +125,7 @@ export class AudioEngine {
       this.ambientBus.gain.value = this.ambientLevel();
       this.effectsBus.connect(this.ctx.destination);
       this.ambientBus.connect(this.ctx.destination);
+      this.prepareClasp(this.ctx);
     }
     if (this.ctx.state === 'suspended' && !this.hidden) this.ctx.resume().catch(ignore);
     this.syncAmbient();
@@ -137,7 +149,7 @@ export class AudioEngine {
     else this.ctx.resume().catch(ignore);
   }
 
-  play(name: EffectName): void {
+  play(name: EffectName, options: PlayOptions = {}): void {
     const ctx = this.ctx;
     if (!ctx || !this.effectsBus || this.disposed || this.hidden || !this.prefs.effectsEnabled) return;
     if (name === 'pen' && !this.prefs.penEnabled) return;
@@ -148,7 +160,7 @@ export class AudioEngine {
       playing.stop();
     }
     if (name === 'pen' && playing && now - playing.endsAt < PEN_MIN_GAP) return;
-    const voice = this.synth(name, ctx, this.effectsBus, now);
+    const voice = this.synth(name, ctx, this.effectsBus, now, options);
     this.voices.set(name, voice);
   }
 
@@ -251,7 +263,32 @@ export class AudioEngine {
     return osc;
   }
 
-  private synth(name: EffectName, ctx: AudioContext, bus: GainNode, t: number): Voice {
+  /**
+   * Renders the clasp's variants ahead of time, one per task, so that undoing the clasp never
+   * waits for (or stalls the animation with) the 10–30 ms a render takes.
+   */
+  private prepareClasp(ctx: AudioContext): void {
+    for (let variant = 0; variant < CLASP_VARIANTS; variant++) {
+      setTimeout(() => {
+        if (!this.disposed && this.ctx === ctx) this.claspBuffer(ctx, false, variant);
+      }, variant * 30);
+    }
+  }
+
+  /** The clasp unlocking, rendered once per variant (see clasp.sound.ts) and cached. */
+  private claspBuffer(ctx: AudioContext, brief: boolean, variant: number): AudioBuffer {
+    const key = `clasp-unlock-${brief ? 'brief' : 'full'}-${variant}`;
+    const cached = this.buffers.get(key);
+    if (cached) return cached;
+    const { left, right } = renderClaspUnlock(ctx.sampleRate, seeded(41 + variant * 7), brief);
+    const buffer = ctx.createBuffer(2, left.length, ctx.sampleRate);
+    buffer.copyToChannel(left, 0);
+    buffer.copyToChannel(right, 1);
+    this.buffers.set(key, buffer);
+    return buffer;
+  }
+
+  private synth(name: EffectName, ctx: AudioContext, bus: GainNode, t: number, options: PlayOptions = {}): Voice {
     const sources: AudioScheduledSourceNode[] = [];
     const out = ctx.createGain();
     out.connect(bus);
@@ -288,20 +325,27 @@ export class AudioEngine {
         burst(t + 0.58, 'lowpass', 500, 0.7, 0.18, 0.004, 0.1);
         break;
       }
-      case 'claspUnlock':
+      case 'claspUnlock': {
+        // Latch, cam, leather and the brass end on the desk, each on its moment of the animation.
+        this.claspVariant = (this.claspVariant + 1) % CLASP_VARIANTS;
+        const buffer = this.claspBuffer(ctx, options.brief ?? false, this.claspVariant);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(out);
+        src.start(t);
+        sources.push(src);
+        length = buffer.duration;
+        break;
+      }
       case 'claspLock': {
-        // Brass: a tick of the boss, a short metallic ring, then the strap slipping.
-        const pitch = name === 'claspUnlock' ? 1 : 0.86;
-        length = name === 'claspUnlock' ? 0.9 : 0.5;
-        const clicks = name === 'claspUnlock' ? [0, 0.11] : [0.05];
-        for (const offset of clicks) {
-          const at = t + offset;
-          burst(at, 'highpass', 3500, 0.8, 0.28, 0.001, 0.025);
-          sources.push(this.tone(ctx, out, 1870 * pitch, at, 0.05, 0.09));
-          sources.push(this.tone(ctx, out, 2990 * pitch, at, 0.035, 0.07));
-          sources.push(this.tone(ctx, out, 4410 * pitch, at, 0.02, 0.05));
-        }
-        if (name === 'claspUnlock') burst(t + 0.28, 'bandpass', 1300, 0.6, 0.06, 0.12, 0.42);
+        // Brass: a tick of the boss, a short metallic ring.
+        const pitch = 0.86;
+        length = 0.5;
+        const at = t + 0.05;
+        burst(at, 'highpass', 3500, 0.8, 0.28, 0.001, 0.025);
+        sources.push(this.tone(ctx, out, 1870 * pitch, at, 0.05, 0.09));
+        sources.push(this.tone(ctx, out, 2990 * pitch, at, 0.035, 0.07));
+        sources.push(this.tone(ctx, out, 4410 * pitch, at, 0.02, 0.05));
         break;
       }
       case 'coverOpen': {

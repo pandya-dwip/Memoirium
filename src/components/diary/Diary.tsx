@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type Ref, type SyntheticEvent, type TouchEvent } from 'react';
-import { motion, useTransform } from 'framer-motion';
+import { motion, useReducedMotion, useTransform } from 'framer-motion';
 import { useBookChoreography } from '@/hooks/useBookChoreography';
 import { useBookmark } from '@/hooks/useBookmark';
 import { useBookState } from '@/hooks/useBookState';
@@ -79,6 +79,7 @@ interface DiaryProps {
  */
 export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
   const play = useSound();
+  const reducedMotion = useReducedMotion() ?? false;
   const today = useMemo(() => todayDiaryDate(), []);
   const [phase, dispatch] = useBookState();
   const motion$ = useBookChoreography(phase, dispatch);
@@ -126,14 +127,14 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
     const before = previousPhase.current;
     previousPhase.current = phase;
     if (before === phase) return;
-    if (phase === 'unlocking') play('claspUnlock');
+    if (phase === 'unlocking') play('claspUnlock', { brief: reducedMotion });
     else if (phase === 'opening') play('coverOpen');
     else if (phase === 'closing') play('coverClose');
     else if (phase === 'locking') play('claspLock');
     // With reduced motion the closing stages can pass within one render, so any arrival at
     // `closed` counts as fastened (it is the only way back to closed).
     else if (phase === 'closed') onFastened?.();
-  }, [phase, play, onFastened]);
+  }, [phase, play, onFastened, reducedMotion]);
 
   const turningKey = turning ? `${turning.from}-${turning.to}` : null;
   useEffect(() => {
