@@ -9,12 +9,13 @@ You write one page per day for your thoughts, feelings and memories, and mark sp
 
 > **Private by design.** MEMOIRIUM has **no backend, no accounts and no cloud sync**.
 > Every entry, photograph and setting is stored in your browser's IndexedDB on your own device,
-> and nothing is sent over the network. Your data leaves the device only when you export a backup yourself (M5).
+> and nothing is sent over the network. Your data leaves the device only when you export a backup yourself.
 
-**Current status:** M4 — Memories, Atmosphere & Personalization (complete). The diary opens where
-the ribbon was left. You write on its pages, one page per day, with a mood and an ink for each day,
-add photographs, mark special memories, and search everything you have written. The room follows
-the time of day, the book makes quiet sounds, and an optional PIN keeps it closed.
+**Current status:** M5 — Backup & Polish (complete). The diary opens where the ribbon was left.
+You write on its pages, one page per day, with a mood and an ink for each day, add photographs,
+mark special memories, and search everything you have written. The room follows the time of day,
+the book makes quiet sounds, an optional PIN keeps it closed, and the archive makes and restores
+backup files. It works fully offline once loaded.
 
 ## Using the diary
 
@@ -32,6 +33,8 @@ the time of day, the book makes quiet sounds, and an optional PIN keeps it close
 | Click a print | The photograph is held up to the light. **←** / **→** move between the day's photographs, **Esc** puts it back. *Remove photograph…* asks once more, then removes only the photograph. |
 | Click the star in the flourish under a page's date | The day becomes a **special memory**: a gilt frame, a star in the almanac, and an optional title. Click again to unmark. |
 | Click the brass magnifier (top left) | A search slip. Type words (all must appear, partial words match, any case) or a "phrase in quotes". Click a result to open that day. |
+| Click the archive (top left) | Make a backup file, choose how often to be reminded, or restore from a backup (see *Backup and restore*). A small dot on the archive means a backup is due. |
+| On a phone held upright | You read close to the book: one page fills the screen and the other page's edge peeks in. Swipe, or tap the other page, to move across the spread; swipe again at the edge to turn the leaf. |
 | Click the preferences button (top left) | Choose the light (by the clock, or morning / afternoon / evening / night), turn book sounds, the pen and ambience (rain, wind, fireplace, night) on or off with their own volumes, and set, change or remove a PIN. |
 
 The footer shows the day of the year and a quiet *saving… / saved* note. If a save fails, the
@@ -81,6 +84,10 @@ npm run dev
 
 Open the URL Vite prints (default `http://localhost:5173`).
 
+For production: `npm run build`, then serve `dist/` from any static host (or `npm run preview` to
+try it locally at `http://localhost:4173`). There is no server-side code and no environment
+configuration. Note that data belongs to the address it was written at, so keep the same URL.
+
 ## Commands
 
 | Command | What it does |
@@ -90,7 +97,8 @@ Open the URL Vite prints (default `http://localhost:5173`).
 | `npm run preview` | Serve the built `dist/` locally to check the production build. |
 | `npm run lint` | Run ESLint over the project. |
 | `npm run typecheck` | Run the TypeScript compiler without emitting files. |
-| `npm test` | Run the Vitest suite (database, autosave, book state machine, page turning, utilities). |
+| `npm test` | Run the Vitest suite (database, migrations, autosave, backup/restore, search, lock, audio, utilities). |
+| `npm audit` | Check dependencies for known vulnerabilities. |
 | `npm run textures` | Re-render the WebP textures from their SVG sources (needs a local Chrome/Edge). |
 
 The production build is static files. It can be served from any static host or opened offline;
@@ -129,7 +137,7 @@ memoirium/
 │   │   ├── atmosphere/      Time-of-day periods and the clock that follows them
 │   │   ├── audio/           Synthesised book sounds and ambience (Web Audio)
 │   │   ├── lock/            PIN hashing, verification and throttling
-│   │   └── backup/          Export / import                                         (M5)
+│   │   └── backup/          Backup file format, export, validation, restore planning and import, reminders
 │   ├── store/               App-wide React context: settings, sound
 │   ├── types/               Domain types: diary, mood, settings
 │   ├── utils/               Pure helpers: dates, validation, formatting
@@ -139,8 +147,8 @@ memoirium/
 ├── index.html · vite.config.ts · tsconfig.json · eslint.config.js
 ```
 
-Folders for later milestones contain a short `README.md` listing the files they will hold, so
-there are no empty placeholder source files.
+Several folders have a short `README.md` describing what they hold (e.g. `services/backup/`,
+`services/audio/`, `hooks/`, each `components/*` folder).
 
 ### Architectural rules
 
@@ -434,6 +442,12 @@ edit an existing version.
 - **v3 (M4):** adds the `photos` and `photoBlobs` tables. The upgrade gives every entry
   `specialTitle: null` (and an empty `photos` array if missing), and moves the old `volume`
   setting to `effectsVolume`. Entries and settings are otherwise untouched.
+- **M5 adds no schema version.** Backup status and reminder preferences are new settings keys,
+  which fall back to defaults, so no migration is needed. v3 is the current schema.
+
+Images are stored as `Blob`s. Where a browser refuses Blobs in IndexedDB (some WebKit builds),
+the same bytes are stored as `{ bytes: ArrayBuffer, type }` instead (`database/images.ts`, probed
+once); every reader accepts both forms, and backups move freely between the two.
 
 ## Local storage: what this means for you
 
@@ -441,8 +455,74 @@ edit an existing version.
   profile, or from a different URL/port shows a separate, empty diary.
 - Clearing the browser's site data for MEMOIRIUM **deletes your diary**. Private/incognito windows
   discard everything when closed.
-- Browsers may evict storage under severe disk pressure. A later milestone will request
-  persistent storage (`navigator.storage.persist()`) and add export/import backups (M5).
+- Browsers may evict storage under severe disk pressure. The archive shows how much space the
+  diary uses and can ask the browser for persistent storage (`navigator.storage.persist()`);
+  the browser decides. **Regular backup files are the only real protection.**
+
+## Backup and restore (M5)
+
+Code: `src/services/backup/` (see its README), UI: `components/desk/ArchiveSlip.tsx` and `RestoreSheet.tsx`.
+
+- **The file** is one JSON document (`memoirium-backup-YYYY-MM-DD.json`) holding every entry,
+  every photograph (original and thumbnail, Base64) and the preferences. It is **not encrypted**:
+  anyone with the file can read the diary. Keep it somewhere private.
+- **Never in a backup:** the PIN, its hash and salt, failed-attempt counts, and backup status. A
+  restored diary keeps the PIN (or no PIN) of the browser it is restored into.
+- **Integrity:** each image carries a SHA-256 of its bytes, and a manifest SHA-256 covers all other
+  content. Restoring checks every hash, type, date and limit first; a damaged, truncated, edited or
+  unknown-version file is refused and nothing changes. The checksums detect accidents, not
+  tampering: they are not a signature.
+- **Saving:** Chromium browsers show a save dialog (`showSaveFilePicker`), so "saved" means written.
+  Firefox and Safari download the file; the app can only say it was handed to the browser.
+- **Restore is always reviewed first.** The sheet shows what the file holds and how it compares:
+  - **Add to this diary (merge):** days only in the backup are added; identical days are skipped;
+    for days that differ you choose to keep this diary's page, use the backup's page, or keep both
+    writings (the backup's words added below, under a dated line). Nothing is removed; preferences stay. Photographs already present
+    (same image bytes) are not added twice.
+  - **Replace this diary:** everything is removed and the backup takes its place, with its
+    preferences. It needs a confirmation tick, and offers to save a backup of the current diary first.
+  - Either way it runs in **one IndexedDB transaction**: if anything fails, the diary is exactly as before.
+- **Other tabs:** restoring is refused while MEMOIRIUM is open in another tab or window of the
+  same browser (a `BroadcastChannel` roll call), because that tab could later save its old pages
+  over the restored diary.
+- **Reminders:** weekly, monthly (default) or never. When no backup file has been made for that
+  long, a quiet note appears on the desk (never while writing); it can be snoozed.
+
+## Accessibility and small screens (M5)
+
+- Everything works from the keyboard: Tab order follows reading order (left page, then right page,
+  then the ribbon, clasp and desk tools); slips and dialogs take focus and return it on Esc.
+- Controls have names that include their visible text (WCAG 2.5.3); colour contrast is checked
+  with axe-core in every state the app has (closed, open, slips, viewer, restore, lock).
+- With the system's reduced-motion setting, the book's movements complete instantly and the
+  ambient motes stay still.
+- **Phones held upright** (≤ 640 px wide, portrait) use *close reading* (`diary.css`): the book is
+  drawn about 2.5× larger and the scene pans to the page in view, so the handwriting stays near
+  14 px instead of shrinking the whole spread to fit. Tablets and wider screens show the full spread.
+
+## Browser compatibility
+
+Checked with an automated end-to-end suite (writing, autosave, moods, inks, almanac, turning,
+bookmark, photos and viewer, search, preferences, PIN, backup, merge/replace restore, corrupted
+files, other-tab guard, axe, keyboard order, reduced motion, console errors) on desktop
+**Chrome**, **Edge**, **Firefox** and **Playwright WebKit** on Windows.
+
+- **Safari has not been tested.** Playwright's WebKit build shares Safari's engine but is not
+  Safari (different storage policies, no iOS). Treat Safari and iOS as untested.
+- Requires a current evergreen browser (ES2022, IndexedDB, `createImageBitmap`, CSS `color-mix`,
+  `dvh`, `overflow: clip`).
+- Safari/WebKit do not focus buttons on click, so after closing the photo viewer with the mouse,
+  focus returns to the page rather than the print (keyboard use is unaffected).
+- Safari deletes site data for sites not visited for 7 days unless the site is added to the Home
+  Screen (Apple's storage policy). Make backups.
+- Private/incognito windows keep nothing after they close.
+
+## Known limitations
+
+- The PIN is an app lock, not encryption (see *About the PIN*); backups are not encrypted either.
+- Data lives in one browser profile at one address; there is no sync. Move it with a backup file.
+- Phones in landscape show the full spread at a small size; hold the phone upright to write.
+- Search scans entries in memory: fast for many thousands of entries, not designed for millions.
 
 ## Roadmap
 
@@ -452,9 +532,14 @@ edit an existing version.
 | **M2 — The Diary Object** ✅ | Wooden desk scene, closed leather diary, clasp, cover-opening animation, parchment page spread, bookmark ribbon. |
 | **M3 — Writing & Diary Management** ✅ | Writing on the page with autosave, a mood and an ink per day, date-based page turning, the almanac date picker, a persisted bookmark. |
 | **M4 — Memories, Atmosphere & Personalization** ✅ | Photographs, special memories, search, time-of-day atmosphere, synthesised book sounds and ambience, preferences, optional PIN lock. |
-| **M5 — Backup & Polish** | Export/import backups and their validation, backup reminders, persistent storage, cross-browser verification, regression testing and final polish. |
+| **M5 — Backup & Polish** ✅ | Backup files with checksums, reviewed merge/replace restore, reminders, storage status, cross-browser fixes, accessibility and small-screen polish, large-diary testing. |
 
 ## Testing
+
+M5 adds suites for the backup format, export (photos included, PIN excluded), validation of damaged
+and hostile files, merge and replace restores, conflict choices, transactional rollback, reminders
+and the other-tab guard. `npm test` runs every suite (177 tests) against `fake-indexeddb`. Browser
+behaviour (layout, focus, axe, real IndexedDB) is checked separately in real browsers, as above.
 
 M4 adds suites for photographs (adding, several at once, reloading, removing one, never deleting
 the entry, unsupported and oversized files, dates), special memories, search (exact, partial, case,

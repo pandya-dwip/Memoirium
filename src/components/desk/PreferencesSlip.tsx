@@ -75,7 +75,7 @@ export function PreferencesSlip({ anchorRef, onClose, onLockEnabled }: Preferenc
           onChange={(v) => void update({ penSoundEnabled: v })}
         />
         <Switch label="Ambience" checked={settings.ambientAudioEnabled} onChange={(v) => void update({ ambientAudioEnabled: v })} />
-        <div className="choice-row" role="radiogroup" aria-label="Ambience">
+        <div className="choice-row" role="radiogroup" aria-label="Ambient sound">
           {AMBIENT_SOUNDS.map((sound) => (
             <button
               key={sound}

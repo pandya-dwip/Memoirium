@@ -5,7 +5,7 @@ import { GiltStar } from '@/components/diary/Ornaments';
 import { useMonthMarks } from '@/hooks/useMonthMarks';
 import type { DiaryDate } from '@/types/diary.types';
 import { addDays, fromDiaryDate, monthGrid } from '@/utils/date.utils';
-import { formatDiaryHeading, formatMonthTitle } from '@/utils/formatting.utils';
+import { formatMonthTitle } from '@/utils/formatting.utils';
 
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const;
 
@@ -197,7 +197,8 @@ function DayButton({ date, today, selected, focused, marks, onPick, onFocus }: D
       data-autofocus={date === focused ? '' : undefined}
       tabIndex={date === focused ? 0 : -1}
       disabled={date > today}
-      aria-label={[formatDiaryHeading(date), ...notes].join(', ')}
+      // "Tuesday 1 December 2026": the visible numeral is a word of the name (WCAG 2.5.3), so voice control can say "click 1".
+      aria-label={[fromDiaryDate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }), ...notes].join(', ')}
       onClick={() => onPick(date)}
       onFocus={() => onFocus(date)}
     >

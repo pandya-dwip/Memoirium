@@ -75,12 +75,9 @@ export function LockScreen({ hint, onUnlocked, onCancel }: LockScreenProps) {
   };
 
   return (
-    <div className="lock-screen" data-diary-control>
+    <div className="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title" data-diary-control>
       <motion.form
         className="lock-plate"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="lock-title"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}

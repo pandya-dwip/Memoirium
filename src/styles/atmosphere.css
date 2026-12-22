@@ -6,6 +6,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* Not even focus may scroll the room (phones pan to a page with a transform instead). */
+  overflow: clip;
   background-color: #2a170d;
   isolation: isolate;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type CSSProperties, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type Ref, type SyntheticEvent, type TouchEvent } from 'react';
 import { motion, useTransform } from 'framer-motion';
 import { useBookChoreography } from '@/hooks/useBookChoreography';
 import { useBookmark } from '@/hooks/useBookmark';
@@ -23,6 +23,17 @@ const sceneStyle = {
 
 /** Days in one spread: a leaf turns two days at a time. */
 const SPREAD_DAYS = 2;
+
+/**
+ * Phones held upright: the reader is brought close to one page of the open spread (diary.css,
+ * "Close reading"). Keep in step with that media query.
+ */
+const CLOSE_READING = '(max-width: 640px) and (orientation: portrait)';
+/** A horizontal swipe at least this long (px) turns to the other page. */
+const SWIPE_PX = 48;
+
+type Side = 'left' | 'right';
+const sideOf = (date: DiaryDate): Side => (spreadStartFor(date) === date ? 'left' : 'right');
 
 /** True when a key press belongs to something else: writing, or a slip such as the almanac. */
 function isOwnedElsewhere(event: KeyboardEvent): boolean {
@@ -75,6 +86,8 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
   const bookmark = useBookmark();
   const diary = useDiary();
   const bookRef = useRef<HTMLDivElement>(null);
+  // Which page of the spread is in view when reading close (phones); ignored by wider layouts.
+  const [view, setView] = useState<Side>('left');
 
   // Closed, the book is the right half of the spread; it slides to centre the spine as it opens.
   const bookX = useTransform(motion$.openProgress, [0, 1], ['-25%', '0%']);
@@ -88,7 +101,9 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
   useEffect(() => {
     if (!bookmark.ready || placed.current) return;
     placed.current = true;
-    if (bookmark.date) turnDispatch({ type: 'place', date: bookmark.date > today ? today : bookmark.date });
+    const date = bookmark.date && bookmark.date < today ? bookmark.date : today;
+    if (bookmark.date) turnDispatch({ type: 'place', date });
+    setView(sideOf(date));
   }, [bookmark.ready, bookmark.date, today, turnDispatch]);
 
   // Read the open spread and its neighbours, so a turn never shows a page still loading.
@@ -143,6 +158,8 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
       void flushAll();
       turnDispatch({ type: 'turn', direction });
       mark(target);
+      // Reading close, the view follows the leaf: forward to the new left page, back to the right.
+      setView(direction === 'next' ? 'left' : 'right');
     },
     [canTurn, spread, latest, putPenDown, flushAll, turnDispatch, mark],
   );
@@ -152,6 +169,7 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
     (date: DiaryDate) => {
       if (!canTurn || date > today) return;
       mark(date);
+      setView(sideOf(date));
       if (spreadStartFor(date) === spread) return;
       putPenDown();
       void flushAll();
@@ -182,6 +200,7 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
         else if (phase === 'closed' && !locked && bookmark.ready) {
           mark(date);
           turnDispatch({ type: 'place', date });
+          setView(sideOf(date));
           dispatch({ type: 'unlock' });
         }
       },
@@ -204,6 +223,31 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [turn, isOpen, turning, close]);
+
+  // Reading close: a page that is touched or receives focus comes into view, and a swipe moves
+  // to the other page of the spread, then turns the leaf.
+  const showSideOf = useCallback((event: SyntheticEvent) => {
+    const block = (event.target as Element).closest('.page-block--left, .page-block--right');
+    if (block) setView(block.classList.contains('page-block--left') ? 'left' : 'right');
+  }, []);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    swipeStart.current = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+  const onTouchEnd = (event: TouchEvent) => {
+    const start = swipeStart.current;
+    const touch = event.changedTouches[0];
+    swipeStart.current = null;
+    if (!start || !touch || !isOpen || turning || !window.matchMedia(CLOSE_READING).matches) return;
+    const dx = touch.clientX - start.x;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(touch.clientY - start.y)) return;
+    if (dx < 0) {
+      if (view === 'left') setView('right');
+      else turn('next');
+    } else if (view === 'right') setView('left');
+    else turn('prev');
+  };
 
   // Stable across keystrokes, so writing on one page does not re-render the other.
   const pagesRef = useRef(diary.pages);
@@ -251,9 +295,17 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
         : 'after';
 
   return (
-    <section className="diary-scene" style={sceneStyle} aria-label="Memoirium, your diary" data-phase={phase}>
+    <section
+      className="diary-scene"
+      style={sceneStyle}
+      aria-label="Memoirium, your diary"
+      data-phase={phase}
+      data-view={view}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
       <h1 className="sr-only">Memoirium</h1>
-      <motion.div ref={bookRef} className="diary-book" style={{ x: bookX }}>
+      <motion.div ref={bookRef} className="diary-book" style={{ x: bookX }} onFocusCapture={showSideOf} onPointerDownCapture={showSideOf}>
         <DiaryPages
           leftDate={leftDate}
           rightDate={rightDate}
@@ -270,7 +322,9 @@ export function Diary({ locked, onLockedClasp, onFastened, ref }: DiaryProps) {
           coverAngle={motion$.coverAngle}
           openProgress={motion$.openProgress}
           insideDate={spread}
-          insidePage={pageOf(spread)}
+          // Lying open, the flat left page covers this copy: leaving it out spares a re-render of the
+          // whole entry on every keystroke written on the left page.
+          insidePage={isOpen ? undefined : pageOf(spread)}
         />
         <BookmarkRibbon
           placement={ribbonPlacement}

@@ -871,6 +871,34 @@
   }
 }
 
+/*
+ * Close reading: a phone held upright is too narrow for a legible spread, so the reader is
+ * brought close to the book instead. One board (a page and its margin) fills the width, and the
+ * scene pans to the page in view (`data-view`, set by Diary.tsx on touch, focus, swipe and turn).
+ * The closed book is one board wide, so it is centred as it is. The other page's edge peeks in
+ * beyond the spine. Keep the query in step with CLOSE_READING in Diary.tsx.
+ */
+@media (max-width: 640px) and (orientation: portrait) {
+  /* The open spread is wider than the screen: keep it centred rather than overflowing to the right. */
+  .desk-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diary-scene {
+    /* 25.4 units: a board plus a sliver of the other page; 38 units: the board, ribbon and room for the desk tools. */
+    --u: clamp(6px, min(calc((100vw - 1.25rem) / 25.4), calc((100dvh - 9rem) / 38)), 26px);
+    transition: transform 0.45s var(--ease-page);
+  }
+
+  .diary-scene[data-phase='open'][data-view='left'] {
+    transform: translateX(calc(var(--board-w) / 2));
+  }
+
+  .diary-scene[data-phase='open'][data-view='right'] {
+    transform: translateX(calc(var(--board-w) / -2));
+  }
+}
+
 /* ───────────────────────── Compositing ───────────────────────── */
 
 /*

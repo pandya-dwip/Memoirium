@@ -224,7 +224,7 @@ export const DiaryPage = memo(function DiaryPage({ date, side, page, actions, fa
         {actions && page?.photoNote && (
           <p className="photo-note" role="alert">
             {page.photoNote}
-            <button type="button" className="photo-note__dismiss" aria-label="Dismiss" onClick={() => actions.dismissPhotoNote(date)}>
+            <button type="button" className="photo-note__dismiss" aria-label="Dismiss this note" onClick={() => actions.dismissPhotoNote(date)}>
               <X aria-hidden strokeWidth={1.6} />
             </button>
           </p>

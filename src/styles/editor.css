@@ -53,8 +53,9 @@
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
-    transparent calc(var(--line) - 0.06em),
-    rgb(91 58 30 / 0.2) calc(var(--line) - 0.06em),
+    /* At least 1px: thinner rules alias away on small screens. */
+    transparent calc(var(--line) - max(0.06em, 1px)),
+    rgb(91 58 30 / 0.2) calc(var(--line) - max(0.06em, 1px)),
     rgb(91 58 30 / 0.2) var(--line)
   );
   background-attachment: local;

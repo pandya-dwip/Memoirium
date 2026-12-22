@@ -374,7 +374,7 @@ button.print:focus-visible {
   font-family: var(--font-body);
   font-size: 0.85em;
   font-style: italic;
-  color: var(--color-bronze-500);
+  color: var(--color-bronze-600);
 }
 
 .photo-viewer__note {
